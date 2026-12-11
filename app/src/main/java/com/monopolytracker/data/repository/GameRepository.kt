@@ -632,7 +632,7 @@ class GameRepository(
         }
     }
 
-    suspend fun endTurn(gameId: Long): Result<Unit> = runCatching {
+    suspend fun endTurn(gameId: Long): Result<Long> = runCatching {
         database.withTransaction {
             val game = gameDao.get(gameId) ?: error("Game not found")
             val active = playerDao.getForGame(gameId).filter { !it.bankrupt }
@@ -648,6 +648,7 @@ class GameRepository(
                 )
             )
             addEvent(gameId, groupId, GameEventType.TURN_CHANGED, next.id, null, "")
+            next.id
         }
     }
 
@@ -815,6 +816,130 @@ class GameRepository(
             debtDao.deleteForGame(gameId)
             undoDao.deleteForGame(gameId)
             gameDao.delete(gameId)
+        }
+    }
+
+    suspend fun exportGame(gameId: Long): Result<String> = runCatching {
+        val game = gameDao.get(gameId) ?: error("Game not found")
+        GameArchiveCodec.encode(
+            game = game,
+            players = playerDao.getForGame(gameId),
+            properties = propertyDao.getForGame(gameId),
+            debts = debtDao.getForGame(gameId),
+            transactions = transactionDao.getForGame(gameId, limit = 5000),
+            events = eventDao.getForGame(gameId)
+        )
+    }
+
+    /**
+     * Adds the game from [json] as a new game. Player ids from the file become
+     * seat numbers, so the import works beside the games already in the database.
+     */
+    suspend fun importGame(json: String): Result<Long> = runCatching {
+        val archive = GameArchiveCodec.decode(json)
+        val board = boards.load(archive.boardId)
+        require(archive.players.isNotEmpty()) { "The file has no players" }
+        database.withTransaction {
+            val now = System.currentTimeMillis()
+            val gameId = gameDao.insert(
+                GameEntity(
+                    name = archive.name.ifBlank { board.displayName.resolve(board.primaryLanguage) },
+                    boardId = board.boardId,
+                    boardDataVersion = board.dataVersion,
+                    status = archive.status,
+                    currentPlayerId = null,
+                    freeParkingEnabled = archive.freeParkingEnabled,
+                    freeParkingPot = archive.freeParkingPot,
+                    enforceInventory = archive.enforceInventory,
+                    houseSaleFullPrice = archive.houseSaleFullPrice,
+                    housesInBank = archive.housesInBank,
+                    hotelsInBank = archive.hotelsInBank,
+                    digitStyle = archive.digitStyle,
+                    turnNumber = archive.turnNumber,
+                    createdAt = if (archive.createdAt > 0) archive.createdAt else now,
+                    updatedAt = now
+                )
+            )
+            val playerIds = playerDao.insertAll(
+                archive.players.map { saved ->
+                    PlayerEntity(
+                        gameId = gameId,
+                        seatIndex = saved.seatIndex,
+                        name = saved.name,
+                        tokenColor = saved.tokenColor,
+                        cash = saved.cash,
+                        position = saved.position,
+                        inJail = saved.inJail,
+                        jailTurns = saved.jailTurns,
+                        jailCards = saved.jailCards,
+                        bankrupt = saved.bankrupt
+                    )
+                }
+            )
+            val seatToId = archive.players.indices.associate { index ->
+                archive.players[index].seatIndex to playerIds[index]
+            }
+            val currentPlayerId = archive.currentPlayerSeat?.let { seatToId[it] }
+                ?: seatToId.values.firstOrNull()
+            gameDao.update(gameDao.get(gameId)!!.copy(currentPlayerId = currentPlayerId))
+
+            val savedBySpace = archive.properties.associateBy { it.spaceId }
+            propertyDao.insertAll(
+                board.purchasableSpaces().map { space ->
+                    val saved = savedBySpace[space.id]
+                    PropertyStateEntity(
+                        gameId = gameId,
+                        spaceId = space.id,
+                        ownerId = saved?.ownerSeat?.let { seatToId[it] },
+                        mortgaged = saved?.mortgaged ?: false,
+                        houses = saved?.houses ?: 0,
+                        hotel = saved?.hotel ?: false
+                    )
+                }
+            )
+            archive.debts.forEach { saved ->
+                val creditorId = seatToId[saved.creditorSeat] ?: return@forEach
+                val debtorId = seatToId[saved.debtorSeat] ?: return@forEach
+                debtDao.insert(
+                    DebtEntity(
+                        gameId = gameId,
+                        creditorId = creditorId,
+                        debtorId = debtorId,
+                        amount = saved.amount,
+                        createdAt = saved.createdAt
+                    )
+                )
+            }
+            archive.transactions.forEach { saved ->
+                transactionDao.insert(
+                    TransactionEntity(
+                        gameId = gameId,
+                        groupId = saved.groupId.ifBlank { newGroupId() },
+                        type = saved.type,
+                        fromPlayerId = saved.fromSeat?.let { seatToId[it] },
+                        toPlayerId = saved.toSeat?.let { seatToId[it] },
+                        amount = saved.amount,
+                        spaceId = saved.spaceId,
+                        note = saved.note,
+                        createdAt = saved.createdAt
+                    )
+                )
+            }
+            archive.events.forEach { saved ->
+                eventDao.insert(
+                    GameEventEntity(
+                        gameId = gameId,
+                        groupId = saved.groupId.ifBlank { newGroupId() },
+                        type = saved.type,
+                        playerId = saved.playerSeat?.let { seatToId[it] },
+                        spaceId = saved.spaceId,
+                        detail = saved.detail,
+                        createdAt = saved.createdAt
+                    )
+                )
+            }
+            addEvent(gameId, newGroupId(), GameEventType.GAME_CREATED, null, null, "imported")
+            gameId
         }
     }
 

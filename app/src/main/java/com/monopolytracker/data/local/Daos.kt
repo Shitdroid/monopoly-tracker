@@ -121,6 +121,9 @@ interface GameEventDao {
     @Query("SELECT * FROM game_events WHERE gameId = :gameId ORDER BY id DESC LIMIT 200")
     fun observeForGame(gameId: Long): Flow<List<GameEventEntity>>
 
+    @Query("SELECT * FROM game_events WHERE gameId = :gameId ORDER BY id ASC LIMIT :limit")
+    suspend fun getForGame(gameId: Long, limit: Int = 2000): List<GameEventEntity>
+
     @Query("DELETE FROM game_events WHERE groupId = :groupId")
     suspend fun deleteGroup(groupId: String)
 

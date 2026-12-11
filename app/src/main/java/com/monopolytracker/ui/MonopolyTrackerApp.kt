@@ -15,6 +15,7 @@ import com.monopolytracker.ui.properties.PropertiesScreen
 import com.monopolytracker.ui.properties.PropertyEditorScreen
 import com.monopolytracker.ui.setup.ExistingGameScreen
 import com.monopolytracker.ui.setup.NewGameScreen
+import com.monopolytracker.ui.summary.SummaryScreen
 import com.monopolytracker.ui.transfer.TransferScreen
 
 private object Routes {
@@ -26,12 +27,14 @@ private object Routes {
     const val PROPERTY = "property/{gameId}/{spaceId}"
     const val TRANSFER = "transfer/{gameId}"
     const val HISTORY = "history/{gameId}"
+    const val SUMMARY = "summary/{gameId}"
 
     fun game(id: Long) = "game/$id"
     fun properties(id: Long) = "properties/$id"
     fun property(gameId: Long, spaceId: String) = "property/$gameId/$spaceId"
     fun transfer(id: Long) = "transfer/$id"
     fun history(id: Long) = "history/$id"
+    fun summary(id: Long) = "summary/$id"
 }
 
 @Composable
@@ -82,6 +85,7 @@ fun MonopolyTrackerApp() {
                 onOpenProperty = { spaceId -> navController.navigate(Routes.property(gameId, spaceId)) },
                 onOpenTransfer = { navController.navigate(Routes.transfer(gameId)) },
                 onOpenHistory = { navController.navigate(Routes.history(gameId)) },
+                onOpenSummary = { navController.navigate(Routes.summary(gameId)) },
                 onDeleted = { navController.popBackStack(Routes.GAMES, inclusive = false) }
             )
         }
@@ -119,6 +123,17 @@ fun MonopolyTrackerApp() {
         ) { entry ->
             val gameId = entry.arguments?.getLong("gameId") ?: return@composable
             TransferScreen(
+                container = container,
+                gameId = gameId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = Routes.SUMMARY,
+            arguments = listOf(navArgument("gameId") { type = NavType.LongType })
+        ) { entry ->
+            val gameId = entry.arguments?.getLong("gameId") ?: return@composable
+            SummaryScreen(
                 container = container,
                 gameId = gameId,
                 onBack = { navController.popBackStack() }

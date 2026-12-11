@@ -12,13 +12,16 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 - **Player tracking** — cash, board position, jail turns, Get Out of Jail Free cards and bankruptcy. Each player's name is written in the colour of their token.
 - **Dice auto-move** — type the dice total, and the app works out the new square. The move prompt then offers the next step: collect rent, record tax, buy the property or edit it.
 - **One-tap actions** — buy an unowned property or take rent with one tap. The app uses the dice total of the last move for the rent.
+- **Next turn** — shows the next player under the current player, and a message names them after each end turn.
 - **Property tracking** — owner, mortgage state, houses and hotel per space, grouped by colour set.
 - **Rent helper** — shows the rent with its basis (base rent, monopoly bonus, houses, hotel, railway count, utility dice total) and asks you to confirm before money moves.
 - **Money moves** — rent, tax, Go salary, jail fine, Free Parking pot and free transfers between players, with a keypad and quick amount presets.
 - **Debt and loans** — lend money to a player, move unpaid rent to a debt with the collector's agreement, and collect a debt later. Partial payment is allowed.
 - **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash, properties and debts.
 - **History** — a list of every money and property event in the game.
-- **Board map** — a fixed, full-board view. Each cell shows its full name, cut only with an ellipsis when the space runs out. Labels sit at the same level in every cell, under the colour bar, and the board corners match the cell corners.
+- **Board map** — a fixed, full-board view. Each cell shows its full name, cut only with an ellipsis when the space runs out. Labels sit at the same level in every cell, under the colour bar, and the board corners match the cell corners. Tap a space for a large card with the owner and the full rent table.
+- **Backup and transfer** — export a game to a JSON file and import it again, on this phone or another one. The file keeps players, cash, properties, debts and the history.
+- **Statistics** — turns, owned spaces, buildings and a per-player table: cash, property value, net worth, rent paid and rent received.
 - **Bilingual UI** — English and Bengali, independent of the board edition. Western or Bangla digits, your choice.
 
 ## Screens
@@ -33,6 +36,7 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 | Property editor | Owner, mortgage, houses, rent collection |
 | Transfer | Move money between players or the bank |
 | History | Event log for the game |
+| Statistics | Net worth, rent and money totals for each player |
 
 ## Tech stack
 

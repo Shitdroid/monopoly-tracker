@@ -41,12 +41,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -64,6 +69,7 @@ import com.monopolytracker.ui.components.ConfirmDialog
 import com.monopolytracker.ui.components.PlayerCard
 import com.monopolytracker.ui.components.PlayerName
 import com.monopolytracker.ui.components.SectionCard
+import com.monopolytracker.ui.components.color
 import com.monopolytracker.ui.components.text
 import com.monopolytracker.ui.components.rememberMoneyFormatter
 import kotlinx.coroutines.launch
@@ -78,6 +84,7 @@ fun GameOverviewScreen(
     onOpenProperty: (String) -> Unit,
     onOpenTransfer: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenSummary: () -> Unit,
     onDeleted: () -> Unit
 ) {
     val viewModel: GameViewModel = viewModel(
@@ -88,8 +95,31 @@ fun GameOverviewScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val lastMove by viewModel.lastMove.collectAsStateWithLifecycle()
     val rentDebtPrompt by viewModel.rentDebtPrompt.collectAsStateWithLifecycle()
+    val turnMessage by viewModel.turnMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var pendingExport by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = pendingExport
+        pendingExport = null
+        if (uri == null || json == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray())
+                    }
+                }.isSuccess
+            }
+            snackbarHostState.showSnackbar(
+                context.getString(if (saved) R.string.export_done else R.string.export_failed)
+            )
+        }
+    }
 
     var moveDialogOpen by remember { mutableStateOf(false) }
     var rentDialogOpen by remember { mutableStateOf(false) }
@@ -106,6 +136,14 @@ fun GameOverviewScreen(
         if (message != null && messageText != null) {
             snackbarHostState.showSnackbar(messageText)
             viewModel.dismissMessage()
+        }
+    }
+
+    LaunchedEffect(turnMessage) {
+        val name = turnMessage
+        if (name != null) {
+            snackbarHostState.showSnackbar(context.getString(R.string.next_turn_message, name))
+            viewModel.dismissTurnMessage()
         }
     }
 
@@ -164,6 +202,27 @@ fun GameOverviewScreen(
                             onClick = {
                                 menuOpen = false
                                 onOpenHistory()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.statistics)) },
+                            onClick = {
+                                menuOpen = false
+                                onOpenSummary()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.export_game)) },
+                            onClick = {
+                                menuOpen = false
+                                viewModel.exportGame { json ->
+                                    pendingExport = json
+                                    val base = gameState.game.name
+                                        .replace(Regex("[^A-Za-z0-9 _-]"), "")
+                                        .trim()
+                                        .ifBlank { "monopoly-game" }
+                                    exportLauncher.launch("$base.json")
+                                }
                             }
                         )
                         DropdownMenuItem(
@@ -266,6 +325,16 @@ fun GameOverviewScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                val active = gameState.activePlayers
+                                if (active.size > 1) {
+                                    val index = active.indexOfFirst { it.id == current.id }
+                                    val next = active[(index + 1) % active.size]
+                                    Text(
+                                        stringResource(R.string.next_player, next.name),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = next.token.color()
+                                    )
+                                }
                             }
                             Button(
                                 onClick = viewModel::endTurn,
@@ -413,7 +482,7 @@ fun GameOverviewScreen(
 
             if (gameState.game.status == GameStatus.COMPLETED) {
                 item {
-                    SectionCard(title = "Final standings") {
+                    SectionCard(title = stringResource(R.string.final_standings)) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             gameState.players
                                 .sortedByDescending { AssetCalculator.assetValue(gameState, it) }
@@ -636,106 +705,24 @@ fun GameOverviewScreen(
     }
 
     spaceDialogId?.let { id ->
-        val space = gameState.board.space(id)
-        if (space != null) {
-            val property = gameState.property(id)
-            val owner = gameState.player(property.ownerId)
-            AlertDialog(
-                onDismissRequest = { spaceDialogId = null },
-                title = { Text(gameState.board.spaceName(space)) },
-                text = {
-                    Column {
-                        Text(
-                            stringResource(R.string.owner_value, owner?.name ?: stringResource(R.string.unowned)),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (property.mortgaged) {
-                            Text(stringResource(R.string.mortgaged), style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (property.hotel) {
-                            Text(stringResource(R.string.hotel), style = MaterialTheme.typography.bodySmall)
-                        } else if (property.houses > 0) {
-                            Text(
-                                stringResource(R.string.houses_value, property.houses),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        val data = space.property
-                        if (data != null) {
-                            Spacer(Modifier.height(6.dp))
-                            HorizontalDivider()
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                stringResource(
-                                    R.string.property_reference,
-                                    gameState.board.currency.symbol + data.price,
-                                    gameState.board.currency.symbol + data.mortgageValue
-                                ),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            if (space.type == SpaceType.PROPERTY) {
-                                Text(
-                                    stringResource(
-                                        R.string.rent_base
-                                    ) + ": " + money.format(data.baseRent),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                data.rentWithHouses.forEachIndexed { index, rent ->
-                                    Text(
-                                        stringResource(R.string.rent_houses, index + 1) + ": " + money.format(rent),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                                Text(
-                                    stringResource(R.string.rent_hotel) + ": " + money.format(data.rentWithHotel),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                            if (space.type == SpaceType.RAILWAY) {
-                                gameState.board.rules.railwayRents.forEachIndexed { index, rent ->
-                                    Text(
-                                        stringResource(R.string.rent_railways, index + 1) + ": " + money.format(rent),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-                            if (space.type == SpaceType.UTILITY) {
-                                gameState.board.rules.utilityMultipliers.forEachIndexed { index, multiplier ->
-                                    Text(
-                                        stringResource(R.string.rent_utilities, index + 1) + ": " +
-                                            stringResource(R.string.rent_utility_value, multiplier),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    if (space.type.isPurchasable) {
-                        Row {
-                            if (property.ownerId == null && gameState.currentPlayer != null) {
-                                TextButton(onClick = {
-                                    spaceDialogId = null
-                                    viewModel.quickBuy(space.id, gameState.currentPlayer!!.id)
-                                }) { Text(stringResource(R.string.action_buy)) }
-                            }
-                            TextButton(onClick = {
-                                spaceDialogId = null
-                                onOpenProperty(space.id)
-                            }) { Text(stringResource(R.string.action_edit)) }
-                        }
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { spaceDialogId = null }) {
-                        Text(stringResource(R.string.action_close))
-                    }
-                }
-            )
-        } else {
-            spaceDialogId = null
-        }
+        SpaceDetailDialog(
+            state = gameState,
+            spaceId = id,
+            onDismiss = { spaceDialogId = null },
+            onBuy = { playerId ->
+                spaceDialogId = null
+                viewModel.quickBuy(id, playerId)
+            },
+            onCollectRent = {
+                spaceDialogId = null
+                rentSpaceId = id
+                rentDialogOpen = true
+            },
+            onEdit = {
+                spaceDialogId = null
+                onOpenProperty(id)
+            }
+        )
     }
 
     if (confirmDelete) {

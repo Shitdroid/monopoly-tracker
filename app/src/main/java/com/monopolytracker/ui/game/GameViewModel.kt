@@ -52,6 +52,13 @@ class GameViewModel(
     private val _rentDebtPrompt = MutableStateFlow<RentDebtPrompt?>(null)
     val rentDebtPrompt: StateFlow<RentDebtPrompt?> = _rentDebtPrompt.asStateFlow()
 
+    private val _turnMessage = MutableStateFlow<String?>(null)
+    val turnMessage: StateFlow<String?> = _turnMessage.asStateFlow()
+
+    fun dismissTurnMessage() {
+        _turnMessage.value = null
+    }
+
     fun dismissRentDebtPrompt() {
         _rentDebtPrompt.value = null
     }
@@ -261,9 +268,21 @@ class GameViewModel(
 
     fun endTurn() {
         viewModelScope.launch {
-            repository.endTurn(gameId).onFailure {
-                _message.value = UiMessage.NO_ACTIVE_PLAYER
-            }
+            repository.endTurn(gameId).fold(
+                onSuccess = { nextPlayerId ->
+                    _turnMessage.value = state.value?.player(nextPlayerId)?.name
+                },
+                onFailure = { _message.value = UiMessage.NO_ACTIVE_PLAYER }
+            )
+        }
+    }
+
+    fun exportGame(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            repository.exportGame(gameId).fold(
+                onSuccess = { json -> onReady(json) },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
         }
     }
 

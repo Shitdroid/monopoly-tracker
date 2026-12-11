@@ -260,4 +260,27 @@
     <string name="issue_negative_cash">%1$s has negative cash.</string>
     <string name="issue_no_players">The game has no players.</string>
     <string name="issue_duplicate_token">%1$s uses the same token colour as another player.</string>
+
+    <!-- Export, import, statistics and turns -->
+    <string name="export_game">Export game file</string>
+    <string name="import_game">Import game file</string>
+    <string name="export_done">Game file saved.</string>
+    <string name="export_failed">The game file was not saved.</string>
+    <string name="import_failed">This file is not a Monopoly Tracker game.</string>
+    <string name="statistics">Statistics</string>
+    <string name="next_turn_message">Next turn: %1$s</string>
+    <string name="next_player">Next: %1$s</string>
+    <string name="final_standings">Final standings</string>
+    <string name="summary_turns">Turns played</string>
+    <string name="summary_active_players">Active players</string>
+    <string name="summary_owned">Owned spaces</string>
+    <string name="summary_buildings">Spaces with buildings</string>
+    <string name="summary_transactions">Recorded payments</string>
+    <string name="summary_property_value">Property value</string>
+    <string name="summary_net_worth">Net worth</string>
+    <string name="summary_rent_received">Rent received</string>
+    <string name="summary_rent_paid">Rent paid</string>
+    <string name="summary_money_in">Money received</string>
+    <string name="summary_money_out">Money paid</string>
+    <string name="summary_net_worth_note">Net worth is cash plus property value. Mortgaged property counts at its mortgage value.</string>
 </resources>

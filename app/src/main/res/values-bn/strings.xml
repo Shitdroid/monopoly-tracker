@@ -260,4 +260,27 @@
     <string name="issue_negative_cash">%1$s-এর নগদ ঋণাত্মক।</string>
     <string name="issue_no_players">খেলায় কোনো খেলোয়াড় নেই।</string>
     <string name="issue_duplicate_token">%1$s অন্য খেলোয়াড়ের সাথে একই টোকেন রঙ ব্যবহার করছে।</string>
+
+    <!-- Export, import, statistics and turns -->
+    <string name="export_game">খেলার ফাইল রপ্তানি করুন</string>
+    <string name="import_game">খেলার ফাইল আমদানি করুন</string>
+    <string name="export_done">খেলার ফাইল সংরক্ষিত হয়েছে।</string>
+    <string name="export_failed">খেলার ফাইল সংরক্ষিত হয়নি।</string>
+    <string name="import_failed">এটি মনোপলি ট্র্যাকারের খেলার ফাইল নয়।</string>
+    <string name="statistics">পরিসংখ্যান</string>
+    <string name="next_turn_message">পরের চাল: %1$s</string>
+    <string name="next_player">পরবর্তী: %1$s</string>
+    <string name="final_standings">শেষ অবস্থান</string>
+    <string name="summary_turns">চাল হয়েছে</string>
+    <string name="summary_active_players">সক্রিয় খেলোয়াড়</string>
+    <string name="summary_owned">মালিকানার ঘর</string>
+    <string name="summary_buildings">ঘর থাকা স্থান</string>
+    <string name="summary_transactions">লিপিবদ্ধ লেনদেন</string>
+    <string name="summary_property_value">সম্পত্তির মূল্য</string>
+    <string name="summary_net_worth">মোট সম্পদ</string>
+    <string name="summary_rent_received">পাওয়া ভাড়া</string>
+    <string name="summary_rent_paid">দেওয়া ভাড়া</string>
+    <string name="summary_money_in">পাওয়া টাকা</string>
+    <string name="summary_money_out">দেওয়া টাকা</string>
+    <string name="summary_net_worth_note">মোট সম্পদ মানে নগদ ও সম্পত্তির মূল্য। বন্ধকী সম্পত্তি তার বন্ধকী মূল্যে ধরা হয়।</string>
 </resources>

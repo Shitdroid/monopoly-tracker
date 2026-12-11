@@ -31,4 +31,13 @@ class GameListViewModel(private val container: AppContainer) : ViewModel() {
             container.gameRepository.deleteGame(gameId)
         }
     }
+
+    fun importGame(json: String, onDone: (Long?) -> Unit) {
+        viewModelScope.launch {
+            container.gameRepository.importGame(json).fold(
+                onSuccess = { gameId -> onDone(gameId) },
+                onFailure = { onDone(null) }
+            )
+        }
+    }
 }
