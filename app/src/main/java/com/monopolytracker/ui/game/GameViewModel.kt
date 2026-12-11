@@ -6,6 +6,7 @@ import com.monopolytracker.AppContainer
 import com.monopolytracker.data.repository.JailReleaseMethod
 import com.monopolytracker.data.repository.PropertyChange
 import com.monopolytracker.data.repository.RentOutcome
+import com.monopolytracker.data.repository.TradeOffer
 import com.monopolytracker.domain.model.DigitStyle
 import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.GameStatus
@@ -180,6 +181,47 @@ class GameViewModel(
         viewModelScope.launch {
             repository.collectDebt(gameId, debtId).fold(
                 onSuccess = { _message.value = UiMessage.SAVED },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun trade(offer: TradeOffer, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.trade(gameId, offer).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
+                onFailure = { _message.value = UiMessage.TRADE_FAILED }
+            )
+        }
+    }
+
+    fun settleAuction(
+        spaceId: String,
+        winnerId: Long?,
+        amount: Long,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.settleAuction(gameId, spaceId, winnerId, amount).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun settleBankruptcy(playerId: Long, creditorId: Long?, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.settleBankruptcy(gameId, playerId, creditorId).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
                 onFailure = { _message.value = UiMessage.GENERIC_ERROR }
             )
         }

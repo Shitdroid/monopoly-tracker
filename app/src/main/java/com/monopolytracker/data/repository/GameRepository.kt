@@ -111,6 +111,15 @@ data class MoneyMove(
     val note: String
 )
 
+data class TradeOffer(
+    val fromPlayerId: Long,
+    val toPlayerId: Long,
+    val fromProperties: List<String>,
+    val toProperties: List<String>,
+    val fromCash: Long,
+    val toCash: Long
+)
+
 class GameRepository(
     private val database: AppDatabase,
     private val boards: BoardRepository
@@ -446,6 +455,168 @@ class GameRepository(
             addEvent(gameId, groupId, GameEventType.MONEY_MOVED, debt.creditorId, null, "debt-payment")
             touch(gameId)
             paid
+        }
+    }
+
+    suspend fun trade(gameId: Long, offer: TradeOffer): Result<Unit> = runCatching {
+        require(offer.fromPlayerId != offer.toPlayerId) { "Choose two different players" }
+        require(offer.fromCash >= 0 && offer.toCash >= 0) { "Cash cannot be negative" }
+        require(
+            offer.fromProperties.isNotEmpty() || offer.toProperties.isNotEmpty() ||
+                offer.fromCash > 0 || offer.toCash > 0
+        ) { "The trade is empty" }
+        database.withTransaction {
+            val game = gameDao.get(gameId) ?: error("Game not found")
+            val board = boards.load(game.boardId)
+            val from = playerDao.get(offer.fromPlayerId) ?: error("Player not found")
+            val to = playerDao.get(offer.toPlayerId) ?: error("Player not found")
+            val properties = propertyDao.getForGame(gameId).associateBy { it.spaceId }
+            require(offer.fromProperties.intersect(offer.toProperties.toSet()).isEmpty()) {
+                "A property is on both sides of the trade"
+            }
+            fun checkOwned(spaceIds: List<String>, ownerId: Long) {
+                spaceIds.forEach { spaceId ->
+                    val property = properties[spaceId] ?: error("Property not found")
+                    require(property.ownerId == ownerId) { "A property is not owned by its side" }
+                    require(property.houses == 0 && !property.hotel) {
+                        "Sell the buildings before a trade"
+                    }
+                    require(board.space(spaceId)?.type?.isPurchasable == true) { "Not a property" }
+                }
+            }
+            checkOwned(offer.fromProperties, from.id)
+            checkOwned(offer.toProperties, to.id)
+            require(from.cash >= offer.fromCash) { "Not enough cash" }
+            require(to.cash >= offer.toCash) { "Not enough cash" }
+
+            val groupId = captureUndo(gameId, "trade")
+            if (offer.fromCash > 0) {
+                moveCash(gameId, groupId, TransactionType.TRADE, from.id, to.id, offer.fromCash, null, "")
+            }
+            if (offer.toCash > 0) {
+                moveCash(gameId, groupId, TransactionType.TRADE, to.id, from.id, offer.toCash, null, "")
+            }
+            offer.fromProperties.forEach { spaceId ->
+                val property = properties[spaceId]!!
+                propertyDao.updateState(gameId, spaceId, to.id, property.mortgaged, 0, false)
+            }
+            offer.toProperties.forEach { spaceId ->
+                val property = properties[spaceId]!!
+                propertyDao.updateState(gameId, spaceId, from.id, property.mortgaged, 0, false)
+            }
+            addEvent(gameId, groupId, GameEventType.PROPERTY_CHANGED, to.id, null, "trade")
+            touch(gameId)
+        }
+    }
+
+    /**
+     * Closes an auction. A null [winnerId] means nobody bid, so the property stays unowned.
+     */
+    suspend fun settleAuction(
+        gameId: Long,
+        spaceId: String,
+        winnerId: Long?,
+        amount: Long
+    ): Result<Unit> = runCatching {
+        database.withTransaction {
+            val game = gameDao.get(gameId) ?: error("Game not found")
+            val board = boards.load(game.boardId)
+            val space = board.space(spaceId) ?: error("Space not found")
+            require(space.type.isPurchasable) { "This space cannot be owned" }
+            val existing = propertyDao.getForGame(gameId).firstOrNull { it.spaceId == spaceId }
+            require(existing?.ownerId == null) { "This property is already owned" }
+            val groupId = captureUndo(gameId, "auction")
+            if (winnerId == null) {
+                addEvent(gameId, groupId, GameEventType.PROPERTY_CHANGED, null, spaceId, "auction-passed")
+            } else {
+                require(amount > 0) { "The bid must be more than zero" }
+                val winner = playerDao.get(winnerId) ?: error("Player not found")
+                require(winner.cash >= amount) { "Not enough cash for this bid" }
+                moveCash(gameId, groupId, TransactionType.PURCHASE, winnerId, null, amount, spaceId, "auction")
+                if (existing == null) {
+                    propertyDao.insert(
+                        PropertyStateEntity(
+                            gameId = gameId,
+                            spaceId = spaceId,
+                            ownerId = winnerId,
+                            mortgaged = false,
+                            houses = 0,
+                            hotel = false
+                        )
+                    )
+                } else {
+                    propertyDao.updateState(gameId, spaceId, winnerId, false, 0, false)
+                }
+                addEvent(gameId, groupId, GameEventType.PROPERTY_CHANGED, winnerId, spaceId, "auction")
+            }
+            touch(gameId)
+        }
+    }
+
+    /**
+     * Settles the bankruptcy of one player. Buildings are sold back to the bank, cash and
+     * properties go to [creditorId], or to the bank when it is null. Debts of the player are
+     * removed; debts owed to the player move to the creditor.
+     */
+    suspend fun settleBankruptcy(
+        gameId: Long,
+        playerId: Long,
+        creditorId: Long?
+    ): Result<Unit> = runCatching {
+        require(creditorId == null || creditorId != playerId) { "Choose another creditor" }
+        database.withTransaction {
+            val game = gameDao.get(gameId) ?: error("Game not found")
+            val board = boards.load(game.boardId)
+            val player = playerDao.get(playerId) ?: error("Player not found")
+            if (player.bankrupt) error("This player is already bankrupt")
+            val creditor = creditorId?.let { playerDao.get(it) ?: error("Player not found") }
+            val groupId = captureUndo(gameId, "bankruptcy")
+            val saleFactor = if (game.houseSaleFullPrice) 1 else 2
+            val owned = propertyDao.getForGame(gameId).filter { it.ownerId == playerId }
+            owned.forEach { property ->
+                val space = board.space(property.spaceId) ?: return@forEach
+                val data = space.property
+                val buildings = if (property.hotel) 1 else property.houses
+                if (data != null && buildings > 0) {
+                    moveCash(
+                        gameId, groupId, TransactionType.BUILDING_SALE, null, playerId,
+                        data.buildingCost * buildings / saleFactor, space.id, "bankruptcy"
+                    )
+                }
+                if (creditor == null) {
+                    propertyDao.updateState(gameId, property.spaceId, null, false, 0, false)
+                } else {
+                    propertyDao.updateState(gameId, property.spaceId, creditor.id, property.mortgaged, 0, false)
+                }
+            }
+            val cash = playerDao.get(playerId)?.cash ?: 0L
+            if (cash > 0) {
+                moveCash(
+                    gameId, groupId, TransactionType.OTHER, playerId, creditor?.id,
+                    cash, null, "bankruptcy"
+                )
+            } else if (cash < 0) {
+                playerDao.setCash(playerId, 0L)
+            }
+            debtDao.getForGame(gameId).forEach { debt ->
+                when {
+                    debt.debtorId == playerId -> debtDao.delete(debt.id)
+                    debt.creditorId == playerId -> {
+                        if (creditor == null || creditor.id == debt.debtorId) debtDao.delete(debt.id)
+                        else debtDao.setCreditor(debt.id, creditor.id)
+                    }
+                }
+            }
+            playerDao.setBankrupt(playerId, true)
+            if (game.currentPlayerId == playerId) {
+                val next = playerDao.getForGame(gameId)
+                    .filter { !it.bankrupt }
+                    .minByOrNull { it.seatIndex }
+                    ?.id
+                gameDao.update(game.copy(currentPlayerId = next, updatedAt = System.currentTimeMillis()))
+            }
+            addEvent(gameId, groupId, GameEventType.BANKRUPTCY_CHANGED, playerId, null, "settled")
+            touch(gameId)
         }
     }
 

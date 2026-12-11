@@ -354,6 +354,7 @@ fun PlayerDetailDialog(
     onRelease: (com.monopolytracker.data.repository.JailReleaseMethod) -> Unit,
     onChangeCards: (Int) -> Unit,
     onSetBankrupt: (Boolean) -> Unit,
+    onSettleBankruptcy: () -> Unit,
     onSetCurrentPlayer: () -> Unit,
     onSetCash: (Long) -> Unit
 ) {
@@ -430,6 +431,9 @@ fun PlayerDetailDialog(
                     )
                 }
                 if (!player.bankrupt) {
+                    TextButton(onClick = onSettleBankruptcy) {
+                        Text(stringResource(R.string.settle_bankruptcy))
+                    }
                     TextButton(onClick = onSetCurrentPlayer) {
                         Text(stringResource(R.string.make_current_player))
                     }

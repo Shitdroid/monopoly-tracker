@@ -41,6 +41,7 @@ fun SpaceDetailDialog(
     spaceId: String,
     onDismiss: () -> Unit,
     onBuy: (Long) -> Unit,
+    onAuction: () -> Unit,
     onCollectRent: () -> Unit,
     onEdit: () -> Unit
 ) {
@@ -185,6 +186,11 @@ fun SpaceDetailDialog(
                     if (property.ownerId == null && current != null) {
                         TextButton(onClick = { onBuy(current.id) }) {
                             Text(stringResource(R.string.action_buy))
+                        }
+                    }
+                    if (property.ownerId == null) {
+                        TextButton(onClick = onAuction) {
+                            Text(stringResource(R.string.auction_action))
                         }
                     }
                     if (owner != null && current != null && owner.id != current.id) {

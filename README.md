@@ -17,6 +17,9 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 - **Rent helper** — shows the rent with its basis (base rent, monopoly bonus, houses, hotel, railway count, utility dice total) and asks you to confirm before money moves.
 - **Money moves** — rent, tax, Go salary, jail fine, Free Parking pot and free transfers between players, with a keypad and quick amount presets.
 - **Debt and loans** — lend money to a player, move unpaid rent to a debt with the collector's agreement, and collect a debt later. Partial payment is allowed.
+- **Trades** — pick two players, choose properties and cash on each side, then make the trade in one step. Properties with buildings must be cleared first.
+- **Auctions** — auction an unowned property, name the winner and the bid, or record "no sale".
+- **Bankruptcy settlement** — sell the buildings, give cash and properties to the creditor (or back to the bank), move debts and remove the player from the game.
 - **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash, properties and debts.
 - **History** — a list of every money and property event in the game.
 - **Board map** — a fixed, full-board view. Each cell shows its full name, cut only with an ellipsis when the space runs out. Labels sit at the same level in every cell, under the colour bar, and the board corners match the cell corners. Tap a space for a large card with the owner and the full rent table.
@@ -93,10 +96,9 @@ To correct a board, edit the JSON, set `"verified": true` and bump `dataVersion`
 
 Out of scope for the MVP, planned next:
 
-- Trade wizard between players
 - Hard enforcement of the house and hotel supply
-- Full bankruptcy settlement
-- Player-to-player debt settlement inside the bankruptcy flow
+- Auctions that run the bids inside the app, not at the table
+- A trade offer that waits for the other player's answer
 
 ## Third-party notices
 

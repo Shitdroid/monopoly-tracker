@@ -283,4 +283,30 @@
     <string name="summary_money_in">Money received</string>
     <string name="summary_money_out">Money paid</string>
     <string name="summary_net_worth_note">Net worth is cash plus property value. Mortgaged property counts at its mortgage value.</string>
+
+    <!-- Trade, auction and bankruptcy -->
+    <string name="trade_button">Trade</string>
+    <string name="trade_title">Trade properties</string>
+    <string name="trade_side_from">Gives away</string>
+    <string name="trade_side_to">Trades with</string>
+    <string name="trade_cash_given">Cash</string>
+    <string name="trade_no_properties">No properties</string>
+    <string name="trade_side_summary">%1$s gives %2$s and %3$d properties.</string>
+    <string name="trade_confirm">Make trade</string>
+    <string name="auction_action">Auction</string>
+    <string name="auction_title">Auction property</string>
+    <string name="auction_pick_property">Property</string>
+    <string name="auction_winner">Winner</string>
+    <string name="auction_bid">Winning bid</string>
+    <string name="auction_sold">Sold</string>
+    <string name="auction_no_sale">No sale</string>
+    <string name="auction_none_available">Every property has an owner.</string>
+    <string name="settle_bankruptcy">Settle bankruptcy</string>
+    <string name="bankruptcy_title">Settle bankruptcy of %1$s</string>
+    <string name="bankruptcy_body">Cash %1$s and %2$d properties go to the creditor. Buildings are sold to the bank first. The debts of this player are removed.</string>
+    <string name="creditor">Creditor</string>
+    <string name="bankruptcy_to_bank">Properties go back to the bank and stay unowned.</string>
+    <string name="bankruptcy_to_creditor">Properties go to the creditor with their mortgage state.</string>
+    <string name="bankruptcy_confirm">Settle</string>
+    <string name="message_trade_failed">The trade is not allowed. Check cash, buildings and ownership.</string>
 </resources>

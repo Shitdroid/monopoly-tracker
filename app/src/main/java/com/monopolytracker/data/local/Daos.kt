@@ -148,6 +148,9 @@ interface DebtDao {
     @Query("UPDATE debts SET amount = :amount WHERE id = :debtId")
     suspend fun setAmount(debtId: Long, amount: Long)
 
+    @Query("UPDATE debts SET creditorId = :creditorId WHERE id = :debtId")
+    suspend fun setCreditor(debtId: Long, creditorId: Long)
+
     @Query("DELETE FROM debts WHERE id = :debtId")
     suspend fun delete(debtId: Long)
 

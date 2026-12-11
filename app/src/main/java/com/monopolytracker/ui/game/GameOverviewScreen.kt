@@ -126,6 +126,10 @@ fun GameOverviewScreen(
     var rentSpaceId by remember { mutableStateOf<String?>(null) }
     var potDialogOpen by remember { mutableStateOf(false) }
     var lendDialogOpen by remember { mutableStateOf(false) }
+    var tradeDialogOpen by remember { mutableStateOf(false) }
+    var auctionDialogOpen by remember { mutableStateOf(false) }
+    var auctionSpaceId by remember { mutableStateOf<String?>(null) }
+    var bankruptcyPlayerId by remember { mutableStateOf<Long?>(null) }
     var playerDialogId by remember { mutableStateOf<Long?>(null) }
     var spaceDialogId by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -417,6 +421,22 @@ fun GameOverviewScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.history)) }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { tradeDialogOpen = true },
+                            enabled = gameState.game.status != GameStatus.COMPLETED &&
+                                gameState.activePlayers.size > 1,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.trade_button)) }
+                        OutlinedButton(
+                            onClick = {
+                                auctionSpaceId = null
+                                auctionDialogOpen = true
+                            },
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.auction_action)) }
+                    }
                 }
             }
 
@@ -660,6 +680,10 @@ fun GameOverviewScreen(
                 onRelease = { method -> viewModel.releaseFromJail(player.id, method) },
                 onChangeCards = { delta -> viewModel.changeJailCards(player.id, delta) },
                 onSetBankrupt = { bankrupt -> viewModel.setBankrupt(player.id, bankrupt) },
+                onSettleBankruptcy = {
+                    playerDialogId = null
+                    bankruptcyPlayerId = player.id
+                },
                 onSetCurrentPlayer = { viewModel.setCurrentPlayer(player.id) },
                 onSetCash = { cash -> viewModel.setCash(player.id, cash) }
             )
@@ -713,6 +737,11 @@ fun GameOverviewScreen(
                 spaceDialogId = null
                 viewModel.quickBuy(id, playerId)
             },
+            onAuction = {
+                spaceDialogId = null
+                auctionSpaceId = id
+                auctionDialogOpen = true
+            },
             onCollectRent = {
                 spaceDialogId = null
                 rentSpaceId = id
@@ -723,6 +752,47 @@ fun GameOverviewScreen(
                 onOpenProperty(id)
             }
         )
+    }
+
+    if (tradeDialogOpen) {
+        TradeDialog(
+            state = gameState,
+            onDismiss = { tradeDialogOpen = false },
+            onConfirm = { offer ->
+                tradeDialogOpen = false
+                viewModel.trade(offer)
+            }
+        )
+    }
+
+    if (auctionDialogOpen) {
+        AuctionDialog(
+            state = gameState,
+            initialSpaceId = auctionSpaceId,
+            onDismiss = { auctionDialogOpen = false },
+            onSettle = { spaceId, winnerId, amount ->
+                auctionDialogOpen = false
+                auctionSpaceId = null
+                viewModel.settleAuction(spaceId, winnerId, amount)
+            }
+        )
+    }
+
+    bankruptcyPlayerId?.let { id ->
+        val player = gameState.player(id)
+        if (player != null) {
+            BankruptcyDialog(
+                state = gameState,
+                player = player,
+                onDismiss = { bankruptcyPlayerId = null },
+                onConfirm = { creditorId ->
+                    bankruptcyPlayerId = null
+                    viewModel.settleBankruptcy(id, creditorId)
+                }
+            )
+        } else {
+            bankruptcyPlayerId = null
+        }
     }
 
     if (confirmDelete) {

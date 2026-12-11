@@ -283,4 +283,30 @@
     <string name="summary_money_in">পাওয়া টাকা</string>
     <string name="summary_money_out">দেওয়া টাকা</string>
     <string name="summary_net_worth_note">মোট সম্পদ মানে নগদ ও সম্পত্তির মূল্য। বন্ধকী সম্পত্তি তার বন্ধকী মূল্যে ধরা হয়।</string>
+
+    <!-- Trade, auction and bankruptcy -->
+    <string name="trade_button">বিনিময়</string>
+    <string name="trade_title">সম্পত্তি বিনিময়</string>
+    <string name="trade_side_from">যে দিচ্ছে</string>
+    <string name="trade_side_to">যার সাথে বিনিময়</string>
+    <string name="trade_cash_given">নগদ</string>
+    <string name="trade_no_properties">সম্পত্তি নেই</string>
+    <string name="trade_side_summary">%1$s দেবে %2$s ও %3$dটি সম্পত্তি।</string>
+    <string name="trade_confirm">বিনিময় করুন</string>
+    <string name="auction_action">নিলাম</string>
+    <string name="auction_title">সম্পত্তির নিলাম</string>
+    <string name="auction_pick_property">সম্পত্তি</string>
+    <string name="auction_winner">বিজয়ী</string>
+    <string name="auction_bid">বিজয়ী দর</string>
+    <string name="auction_sold">বিক্রি হয়েছে</string>
+    <string name="auction_no_sale">বিক্রি হয়নি</string>
+    <string name="auction_none_available">সব সম্পত্তির মালিক আছে।</string>
+    <string name="settle_bankruptcy">দেউলিয়া নিষ্পত্তি করুন</string>
+    <string name="bankruptcy_title">%1$s-এর দেউলিয়া নিষ্পত্তি</string>
+    <string name="bankruptcy_body">নগদ %1$s ও %2$dটি সম্পত্তি পাওনাদারের কাছে যাবে। আগে ঘর ব্যাংকে বিক্রি হবে। এই খেলোয়াড়ের ঋণ মুছে যাবে।</string>
+    <string name="creditor">পাওনাদার</string>
+    <string name="bankruptcy_to_bank">সম্পত্তি ব্যাংকে ফিরে যাবে ও মালিকহীন থাকবে।</string>
+    <string name="bankruptcy_to_creditor">সম্পত্তি বন্ধক অবস্থাসহ পাওনাদারের কাছে যাবে।</string>
+    <string name="bankruptcy_confirm">নিষ্পত্তি করুন</string>
+    <string name="message_trade_failed">বিনিময় সম্ভব নয়। নগদ, ঘর ও মালিকানা দেখুন।</string>
 </resources>

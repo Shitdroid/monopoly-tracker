@@ -16,6 +16,7 @@ enum class UiMessage {
     PROPERTY_INVALID,
     UNDONE,
     SAVED,
+    TRADE_FAILED,
     RENT_RECORDED,
     RENT_BLOCKED_MORTGAGED,
     RENT_BLOCKED_UNOWNED,
@@ -36,6 +37,7 @@ fun UiMessage.text(): String = stringResource(
         UiMessage.PROPERTY_INVALID -> R.string.message_property_invalid
         UiMessage.UNDONE -> R.string.message_undone
         UiMessage.SAVED -> R.string.message_saved
+        UiMessage.TRADE_FAILED -> R.string.message_trade_failed
         UiMessage.RENT_RECORDED -> R.string.message_rent_recorded
         UiMessage.RENT_BLOCKED_MORTGAGED -> R.string.message_rent_mortgaged
         UiMessage.RENT_BLOCKED_UNOWNED -> R.string.message_rent_unowned
