@@ -1,0 +1,239 @@
+package com.monopolytracker.ui.game
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.monopolytracker.AppContainer
+import com.monopolytracker.data.repository.JailReleaseMethod
+import com.monopolytracker.data.repository.PropertyChange
+import com.monopolytracker.data.repository.RentOutcome
+import com.monopolytracker.domain.model.DigitStyle
+import com.monopolytracker.domain.model.GameState
+import com.monopolytracker.domain.model.GameStatus
+import com.monopolytracker.domain.model.SpaceType
+import com.monopolytracker.domain.model.TransactionType
+import com.monopolytracker.domain.rules.RentBlockReason
+import com.monopolytracker.ui.components.UiMessage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class LastMove(
+    val playerId: Long,
+    val spaceId: String
+)
+
+class GameViewModel(
+    private val container: AppContainer,
+    val gameId: Long
+) : ViewModel() {
+
+    private val repository = container.gameRepository
+
+    val state: StateFlow<GameState?> = repository.observeGameState(gameId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _message = MutableStateFlow<UiMessage?>(null)
+    val message: StateFlow<UiMessage?> = _message.asStateFlow()
+
+    private val _lastMove = MutableStateFlow<LastMove?>(null)
+    val lastMove: StateFlow<LastMove?> = _lastMove.asStateFlow()
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+
+    fun clearLastMove() {
+        _lastMove.value = null
+    }
+
+    fun move(
+        playerId: Long,
+        destination: Int,
+        diceTotal: Int?,
+        collectGoSalary: Boolean = true
+    ) {
+        viewModelScope.launch {
+            repository.movePlayer(gameId, playerId, destination, diceTotal, collectGoSalary)
+                .fold(
+                    onSuccess = {
+                        val space = repository.boardOf(gameId)?.spaceAt(destination)
+                        if (space != null && (space.type.isPurchasable || space.type == SpaceType.TAX)) {
+                            _lastMove.value = LastMove(playerId, space.id)
+                        }
+                    },
+                    onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+                )
+        }
+    }
+
+    fun collectRent(spaceId: String, payerId: Long, diceTotal: Int?) {
+        viewModelScope.launch {
+            when (val outcome = repository.collectRent(gameId, spaceId, payerId, diceTotal)) {
+                is RentOutcome.Recorded -> _message.value = UiMessage.RENT_RECORDED
+                is RentOutcome.NeedsDiceTotal -> _message.value = UiMessage.RENT_NEEDS_DICE
+                is RentOutcome.Blocked -> _message.value = when (outcome.reason) {
+                    RentBlockReason.MORTGAGED -> UiMessage.RENT_BLOCKED_MORTGAGED
+                    RentBlockReason.UNOWNED -> UiMessage.RENT_BLOCKED_UNOWNED
+                    RentBlockReason.NOT_RENTABLE -> UiMessage.RENT_BLOCKED_UNOWNED
+                }
+
+                is RentOutcome.Failed -> _message.value = UiMessage.GENERIC_ERROR
+            }
+        }
+    }
+
+    fun applyProperty(change: PropertyChange, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.applyPropertyChange(gameId, change).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
+                onFailure = { _message.value = UiMessage.PROPERTY_INVALID }
+            )
+        }
+    }
+
+    fun transfer(
+        type: TransactionType,
+        fromPlayerId: Long?,
+        toPlayerId: Long?,
+        amount: Long,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (amount <= 0) {
+            _message.value = UiMessage.AMOUNT_REQUIRED
+            return
+        }
+        if (fromPlayerId != null && fromPlayerId == toPlayerId) {
+            _message.value = UiMessage.SAME_PLAYER
+            return
+        }
+        viewModelScope.launch {
+            repository.transferMoney(
+                gameId = gameId,
+                type = type,
+                fromPlayerId = fromPlayerId,
+                toPlayerId = toPlayerId,
+                amount = amount
+            ).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun setJail(playerId: Long, inJail: Boolean, jailTurns: Int = 0) {
+        viewModelScope.launch {
+            repository.setJail(gameId, playerId, inJail, jailTurns)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun releaseFromJail(playerId: Long, method: JailReleaseMethod) {
+        viewModelScope.launch {
+            repository.releaseFromJail(gameId, playerId, method).onFailure {
+                _message.value = if (method == JailReleaseMethod.USED_CARD) UiMessage.NO_JAIL_CARD
+                else UiMessage.GENERIC_ERROR
+            }
+        }
+    }
+
+    fun changeJailCards(playerId: Long, delta: Int) {
+        viewModelScope.launch {
+            repository.changeJailCards(gameId, playerId, delta)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun setBankrupt(playerId: Long, bankrupt: Boolean) {
+        viewModelScope.launch {
+            repository.setBankrupt(gameId, playerId, bankrupt)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun setCurrentPlayer(playerId: Long) {
+        viewModelScope.launch {
+            repository.setCurrentPlayer(gameId, playerId)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun endTurn() {
+        viewModelScope.launch {
+            repository.endTurn(gameId).onFailure {
+                _message.value = UiMessage.NO_ACTIVE_PLAYER
+            }
+        }
+    }
+
+    fun setCash(playerId: Long, newCash: Long, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.setCash(gameId, playerId, newCash).fold(
+                onSuccess = { onSuccess() },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun contributeToPot(playerId: Long, amount: Long, onSuccess: () -> Unit = {}) {
+        if (amount <= 0) {
+            _message.value = UiMessage.AMOUNT_REQUIRED
+            return
+        }
+        viewModelScope.launch {
+            repository.contributeToPot(gameId, playerId, amount).fold(
+                onSuccess = { onSuccess() },
+                onFailure = {
+                    _message.value = if (state.value?.game?.freeParkingEnabled == false)
+                        UiMessage.POT_DISABLED else UiMessage.GENERIC_ERROR
+                }
+            )
+        }
+    }
+
+    fun payoutPot(playerId: Long) {
+        viewModelScope.launch {
+            repository.payoutPot(gameId, playerId).onFailure {
+                _message.value = UiMessage.POT_EMPTY
+            }
+        }
+    }
+
+    fun setFreeParkingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setFreeParkingEnabled(gameId, enabled)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun setDigitStyle(style: DigitStyle) {
+        viewModelScope.launch { repository.setDigitStyle(gameId, style) }
+    }
+
+    fun setStatus(status: GameStatus) {
+        viewModelScope.launch {
+            repository.setGameStatus(gameId, status)
+                .onFailure { _message.value = UiMessage.GENERIC_ERROR }
+        }
+    }
+
+    fun undo() {
+        viewModelScope.launch {
+            repository.undoLast(gameId).fold(
+                onSuccess = {
+                    _lastMove.value = null
+                    _message.value = UiMessage.UNDONE
+                },
+                onFailure = { _message.value = UiMessage.NOTHING_TO_UNDO }
+            )
+        }
+    }
+}
