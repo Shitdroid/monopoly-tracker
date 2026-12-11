@@ -3,6 +3,7 @@ package com.monopolytracker.data.local
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.monopolytracker.domain.model.Debt
 import com.monopolytracker.domain.model.DigitStyle
 import com.monopolytracker.domain.model.Game
 import com.monopolytracker.domain.model.GameEventRecord
@@ -86,6 +87,16 @@ data class GameEventEntity(
     val createdAt: Long
 )
 
+@Entity(tableName = "debts", indices = [Index("gameId"), Index("debtorId")])
+data class DebtEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val gameId: Long,
+    val creditorId: Long,
+    val debtorId: Long,
+    val amount: Long,
+    val createdAt: Long
+)
+
 @Entity(tableName = "undo_entries", indices = [Index("gameId")])
 data class UndoEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -147,6 +158,15 @@ fun TransactionEntity.toDomain(): TransactionRecord = TransactionRecord(
     amount = amount,
     spaceId = spaceId,
     note = note,
+    createdAt = createdAt
+)
+
+fun DebtEntity.toDomain(): Debt = Debt(
+    id = id,
+    gameId = gameId,
+    creditorId = creditorId,
+    debtorId = debtorId,
+    amount = amount,
     createdAt = createdAt
 )
 

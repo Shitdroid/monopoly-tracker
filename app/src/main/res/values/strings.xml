@@ -12,6 +12,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_done">Done</string>
     <string name="action_edit">Edit</string>
+    <string name="action_buy">Buy</string>
     <string name="action_save">Save</string>
     <string name="action_undo">Undo</string>
     <string name="menu">Menu</string>
@@ -148,6 +149,15 @@
     <string name="mark_bankrupt">Mark bankrupt</string>
     <string name="make_current_player">Make current player</string>
     <string name="houses_value">%1$d houses</string>
+    <string name="lend_money">Lend money</string>
+    <string name="lender">Lender</string>
+    <string name="borrower">Borrower</string>
+    <string name="debts_title">Debts and loans</string>
+    <string name="debt_owes">%1$s owes %2$s</string>
+    <string name="collect_debt">Collect</string>
+    <string name="debt_not_enough_cash">Not enough cash. The payer has %1$s.</string>
+    <string name="move_to_debt">Move to debt</string>
+    <string name="debt_prompt_body">%1$s does not have enough cash. Add %3$s to the debt of %1$s to %2$s?</string>
 
     <!-- Properties -->
     <string name="search_properties">Search properties</string>
@@ -195,6 +205,8 @@
     <string name="transaction_pot">Free Parking pot</string>
     <string name="transaction_pot_payout">Pot payout</string>
     <string name="transaction_correction">Cash correction</string>
+    <string name="transaction_loan">Loan</string>
+    <string name="transaction_debt_collection">Debt payment</string>
     <string name="transaction_other">Other</string>
 
     <!-- History -->

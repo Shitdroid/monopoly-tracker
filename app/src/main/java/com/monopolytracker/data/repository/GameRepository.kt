@@ -3,6 +3,7 @@ package com.monopolytracker.data.repository
 import androidx.room.withTransaction
 import com.monopolytracker.data.board.BoardRepository
 import com.monopolytracker.data.local.AppDatabase
+import com.monopolytracker.data.local.DebtEntity
 import com.monopolytracker.data.local.GameEntity
 import com.monopolytracker.data.local.GameEventEntity
 import com.monopolytracker.data.local.PlayerEntity
@@ -98,6 +99,7 @@ sealed interface RentOutcome {
     data class Recorded(val amount: Long) : RentOutcome
     data class Blocked(val reason: RentBlockReason) : RentOutcome
     data object NeedsDiceTotal : RentOutcome
+    data class InsufficientCash(val amount: Long, val available: Long) : RentOutcome
     data class Failed(val message: String) : RentOutcome
 }
 
@@ -118,19 +120,24 @@ class GameRepository(
     private val propertyDao = database.propertyStateDao()
     private val transactionDao = database.transactionDao()
     private val eventDao = database.gameEventDao()
+    private val debtDao = database.debtDao()
     private val undoDao = database.undoDao()
 
     fun observeGames(): Flow<List<Game>> =
         gameDao.observeAll().map { games -> games.map { it.toDomain() } }
 
     fun observeGameState(gameId: Long): Flow<GameState?> {
+        val history = combine(
+            eventDao.observeForGame(gameId),
+            debtDao.observeForGame(gameId)
+        ) { events, debts -> events to debts }
         val combined = combine(
             gameDao.observe(gameId),
             playerDao.observeForGame(gameId),
             propertyDao.observeForGame(gameId),
             transactionDao.observeForGame(gameId),
-            eventDao.observeForGame(gameId)
-        ) { game, players, properties, transactions, events ->
+            history
+        ) { game, players, properties, transactions, log ->
             if (game == null) return@combine null
             val board = boards.loadOrNull(game.boardId) ?: return@combine null
             GameState(
@@ -139,8 +146,9 @@ class GameRepository(
                 players = players.map { it.toDomain() },
                 properties = properties.associate { it.spaceId to it.toDomain() },
                 transactions = transactions.map { it.toDomain() },
-                events = events.map { it.toDomain() },
-                canUndo = false
+                events = log.first.map { it.toDomain() },
+                canUndo = false,
+                debts = log.second.map { it.toDomain() }
             )
         }
         return combined.combine(undoDao.observeLatest(gameId)) { state, undo ->
@@ -329,6 +337,10 @@ class GameRepository(
         if (calculation.needsDiceTotal) return RentOutcome.NeedsDiceTotal
         if (owner == null) return RentOutcome.Blocked(RentBlockReason.UNOWNED)
         if (payerId == owner.id) return RentOutcome.Failed("The owner cannot pay rent to themself")
+        val payer = playerDao.get(payerId) ?: return RentOutcome.Failed("Player not found")
+        if (payer.cash < calculation.amount) {
+            return RentOutcome.InsufficientCash(calculation.amount, payer.cash)
+        }
 
         return runCatching {
             database.withTransaction {
@@ -340,6 +352,100 @@ class GameRepository(
             RentOutcome.Recorded(calculation.amount)
         }.getOrElse { error ->
             RentOutcome.Failed(error.message ?: "Rent could not be recorded")
+        }
+    }
+
+    suspend fun quickBuy(gameId: Long, spaceId: String, buyerId: Long): Result<Unit> = runCatching {
+        val board = boards.load(gameDao.get(gameId)?.boardId ?: error("Game not found"))
+        val space = board.space(spaceId) ?: error("Space not found")
+        if (!space.type.isPurchasable) error("This space cannot be owned")
+        val price = space.property?.price ?: error("This space has no price")
+        val property = propertyDao.getForGame(gameId).firstOrNull { it.spaceId == spaceId }
+        if (property?.ownerId != null) error("This property is already owned")
+        val buyer = playerDao.get(buyerId) ?: error("Player not found")
+        if (buyer.cash < price) error("Not enough cash")
+        applyPropertyChange(
+            gameId,
+            PropertyChange(
+                spaceId = spaceId,
+                ownerId = buyerId,
+                mortgaged = false,
+                houses = 0,
+                hotel = false,
+                recordMoney = true,
+                allowOverride = false
+            )
+        ).getOrThrow()
+    }
+
+    suspend fun lendMoney(
+        gameId: Long,
+        lenderId: Long,
+        borrowerId: Long,
+        amount: Long
+    ): Result<Unit> = runCatching {
+        require(amount > 0) { "Amount must be greater than zero" }
+        require(lenderId != borrowerId) { "Lender and borrower are the same" }
+        database.withTransaction {
+            val lender = playerDao.get(lenderId) ?: error("Player not found")
+            if (lender.cash < amount) error("Not enough cash")
+            val groupId = captureUndo(gameId, "loan")
+            moveCash(gameId, groupId, TransactionType.LOAN, lenderId, borrowerId, amount, null, "")
+            debtDao.insert(
+                DebtEntity(
+                    gameId = gameId,
+                    creditorId = lenderId,
+                    debtorId = borrowerId,
+                    amount = amount,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            addEvent(gameId, groupId, GameEventType.MONEY_MOVED, borrowerId, null, "loan")
+            touch(gameId)
+        }
+    }
+
+    suspend fun addToDebt(
+        gameId: Long,
+        creditorId: Long,
+        debtorId: Long,
+        amount: Long
+    ): Result<Unit> = runCatching {
+        require(amount > 0) { "Amount must be greater than zero" }
+        require(creditorId != debtorId) { "Choose two different players" }
+        database.withTransaction {
+            val groupId = captureUndo(gameId, "debt")
+            debtDao.insert(
+                DebtEntity(
+                    gameId = gameId,
+                    creditorId = creditorId,
+                    debtorId = debtorId,
+                    amount = amount,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            addEvent(gameId, groupId, GameEventType.MONEY_MOVED, debtorId, null, "debt")
+            touch(gameId)
+        }
+    }
+
+    suspend fun collectDebt(gameId: Long, debtId: Long): Result<Long> = runCatching {
+        database.withTransaction {
+            val debt = debtDao.get(debtId) ?: error("Debt not found")
+            if (debt.gameId != gameId) error("Debt not found")
+            val debtor = playerDao.get(debt.debtorId) ?: error("Player not found")
+            val paid = minOf(debt.amount, debtor.cash.coerceAtLeast(0))
+            if (paid <= 0) error("The debtor has no cash")
+            val groupId = captureUndo(gameId, "debt-payment")
+            moveCash(
+                gameId, groupId, TransactionType.DEBT_COLLECTION,
+                debt.debtorId, debt.creditorId, paid, null, ""
+            )
+            val remaining = debt.amount - paid
+            if (remaining <= 0) debtDao.delete(debtId) else debtDao.setAmount(debtId, remaining)
+            addEvent(gameId, groupId, GameEventType.MONEY_MOVED, debt.creditorId, null, "debt-payment")
+            touch(gameId)
+            paid
         }
     }
 
@@ -677,8 +783,10 @@ class GameRepository(
             val snapshot = SnapshotCodec.decode(entry.snapshot)
             playerDao.deleteForGame(gameId)
             propertyDao.deleteForGame(gameId)
+            debtDao.deleteForGame(gameId)
             playerDao.insertAll(snapshot.players)
             propertyDao.insertAll(snapshot.properties)
+            snapshot.debts.forEach { debtDao.insert(it) }
             val game = gameDao.get(gameId) ?: error("Game not found")
             gameDao.update(
                 game.copy(
@@ -704,6 +812,7 @@ class GameRepository(
             propertyDao.deleteForGame(gameId)
             transactionDao.deleteForGame(gameId)
             eventDao.deleteForGame(gameId)
+            debtDao.deleteForGame(gameId)
             undoDao.deleteForGame(gameId)
             gameDao.delete(gameId)
         }
@@ -771,7 +880,8 @@ class GameRepository(
         val snapshot = SnapshotCodec.encode(
             game,
             playerDao.getForGame(gameId),
-            propertyDao.getForGame(gameId)
+            propertyDao.getForGame(gameId),
+            debtDao.getForGame(gameId)
         )
         undoDao.insert(
             UndoEntryEntity(

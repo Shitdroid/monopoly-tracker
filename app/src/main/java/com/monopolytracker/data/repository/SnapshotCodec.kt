@@ -1,5 +1,6 @@
 package com.monopolytracker.data.repository
 
+import com.monopolytracker.data.local.DebtEntity
 import com.monopolytracker.data.local.GameEntity
 import com.monopolytracker.data.local.PlayerEntity
 import com.monopolytracker.data.local.PropertyStateEntity
@@ -14,7 +15,8 @@ internal data class GameSnapshot(
     val housesInBank: Int,
     val hotelsInBank: Int,
     val players: List<PlayerEntity>,
-    val properties: List<PropertyStateEntity>
+    val properties: List<PropertyStateEntity>,
+    val debts: List<DebtEntity>
 )
 
 internal object SnapshotCodec {
@@ -22,7 +24,8 @@ internal object SnapshotCodec {
     fun encode(
         game: GameEntity,
         players: List<PlayerEntity>,
-        properties: List<PropertyStateEntity>
+        properties: List<PropertyStateEntity>,
+        debts: List<DebtEntity>
     ): String {
         val playersJson = JSONArray()
         players.forEach { player ->
@@ -56,6 +59,19 @@ internal object SnapshotCodec {
                 }
             )
         }
+        val debtsJson = JSONArray()
+        debts.forEach { debt ->
+            debtsJson.put(
+                JSONObject().apply {
+                    put("id", debt.id)
+                    put("gameId", debt.gameId)
+                    put("creditorId", debt.creditorId)
+                    put("debtorId", debt.debtorId)
+                    put("amount", debt.amount)
+                    put("createdAt", debt.createdAt)
+                }
+            )
+        }
         return JSONObject().apply {
             put("currentPlayerId", game.currentPlayerId ?: JSONObject.NULL)
             put("freeParkingPot", game.freeParkingPot)
@@ -65,6 +81,7 @@ internal object SnapshotCodec {
             put("hotelsInBank", game.hotelsInBank)
             put("players", playersJson)
             put("properties", propertiesJson)
+            put("debts", debtsJson)
         }.toString()
     }
 
@@ -100,6 +117,20 @@ internal object SnapshotCodec {
                 hotel = item.getBoolean("hotel")
             )
         }
+        val debtsJson = root.optJSONArray("debts")
+        val debts = if (debtsJson == null) emptyList() else {
+            (0 until debtsJson.length()).map { index ->
+                val item = debtsJson.getJSONObject(index)
+                DebtEntity(
+                    id = item.getLong("id"),
+                    gameId = item.getLong("gameId"),
+                    creditorId = item.getLong("creditorId"),
+                    debtorId = item.getLong("debtorId"),
+                    amount = item.getLong("amount"),
+                    createdAt = item.getLong("createdAt")
+                )
+            }
+        }
         return GameSnapshot(
             currentPlayerId = if (root.isNull("currentPlayerId")) null else root.getLong("currentPlayerId"),
             freeParkingPot = root.getLong("freeParkingPot"),
@@ -108,7 +139,8 @@ internal object SnapshotCodec {
             housesInBank = root.getInt("housesInBank"),
             hotelsInBank = root.getInt("hotelsInBank"),
             players = players,
-            properties = properties
+            properties = properties,
+            debts = debts
         )
     }
 }

@@ -129,6 +129,30 @@ interface GameEventDao {
 }
 
 @Dao
+interface DebtDao {
+    @Insert
+    suspend fun insert(debt: DebtEntity): Long
+
+    @Query("SELECT * FROM debts WHERE gameId = :gameId ORDER BY id")
+    fun observeForGame(gameId: Long): Flow<List<DebtEntity>>
+
+    @Query("SELECT * FROM debts WHERE gameId = :gameId ORDER BY id")
+    suspend fun getForGame(gameId: Long): List<DebtEntity>
+
+    @Query("SELECT * FROM debts WHERE id = :debtId")
+    suspend fun get(debtId: Long): DebtEntity?
+
+    @Query("UPDATE debts SET amount = :amount WHERE id = :debtId")
+    suspend fun setAmount(debtId: Long, amount: Long)
+
+    @Query("DELETE FROM debts WHERE id = :debtId")
+    suspend fun delete(debtId: Long)
+
+    @Query("DELETE FROM debts WHERE gameId = :gameId")
+    suspend fun deleteForGame(gameId: Long)
+}
+
+@Dao
 interface UndoDao {
     @Insert
     suspend fun insert(entry: UndoEntryEntity): Long

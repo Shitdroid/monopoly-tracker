@@ -22,7 +22,15 @@ import kotlinx.coroutines.launch
 
 data class LastMove(
     val playerId: Long,
-    val spaceId: String
+    val spaceId: String,
+    val diceTotal: Int? = null
+)
+
+data class RentDebtPrompt(
+    val spaceId: String,
+    val payerId: Long,
+    val ownerId: Long,
+    val amount: Long
 )
 
 class GameViewModel(
@@ -40,6 +48,13 @@ class GameViewModel(
 
     private val _lastMove = MutableStateFlow<LastMove?>(null)
     val lastMove: StateFlow<LastMove?> = _lastMove.asStateFlow()
+
+    private val _rentDebtPrompt = MutableStateFlow<RentDebtPrompt?>(null)
+    val rentDebtPrompt: StateFlow<RentDebtPrompt?> = _rentDebtPrompt.asStateFlow()
+
+    fun dismissRentDebtPrompt() {
+        _rentDebtPrompt.value = null
+    }
 
     fun dismissMessage() {
         _message.value = null
@@ -61,7 +76,7 @@ class GameViewModel(
                     onSuccess = {
                         val space = repository.boardOf(gameId)?.spaceAt(destination)
                         if (space != null && (space.type.isPurchasable || space.type == SpaceType.TAX)) {
-                            _lastMove.value = LastMove(playerId, space.id)
+                            _lastMove.value = LastMove(playerId, space.id, diceTotal)
                         }
                     },
                     onFailure = { _message.value = UiMessage.GENERIC_ERROR }
@@ -80,8 +95,86 @@ class GameViewModel(
                     RentBlockReason.NOT_RENTABLE -> UiMessage.RENT_BLOCKED_UNOWNED
                 }
 
+                is RentOutcome.InsufficientCash -> {
+                    val current = state.value
+                    val ownerId = current?.property(spaceId)?.ownerId
+                    if (ownerId != null) {
+                        _rentDebtPrompt.value = RentDebtPrompt(
+                            spaceId = spaceId,
+                            payerId = payerId,
+                            ownerId = ownerId,
+                            amount = outcome.amount
+                        )
+                    } else {
+                        _message.value = UiMessage.GENERIC_ERROR
+                    }
+                }
+
                 is RentOutcome.Failed -> _message.value = UiMessage.GENERIC_ERROR
             }
+        }
+    }
+
+    fun confirmRentDebt() {
+        val prompt = _rentDebtPrompt.value ?: return
+        viewModelScope.launch {
+            repository.addToDebt(gameId, prompt.ownerId, prompt.payerId, prompt.amount).fold(
+                onSuccess = {
+                    _rentDebtPrompt.value = null
+                    _message.value = UiMessage.SAVED
+                },
+                onFailure = {
+                    _rentDebtPrompt.value = null
+                    _message.value = UiMessage.GENERIC_ERROR
+                }
+            )
+        }
+    }
+
+    fun addToDebt(creditorId: Long, debtorId: Long, amount: Long) {
+        viewModelScope.launch {
+            repository.addToDebt(gameId, creditorId, debtorId, amount).fold(
+                onSuccess = { _message.value = UiMessage.SAVED },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun quickBuy(spaceId: String, buyerId: Long) {
+        viewModelScope.launch {
+            repository.quickBuy(gameId, spaceId, buyerId).fold(
+                onSuccess = { _message.value = UiMessage.SAVED },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun lendMoney(lenderId: Long, borrowerId: Long, amount: Long, onSuccess: () -> Unit = {}) {
+        if (amount <= 0) {
+            _message.value = UiMessage.AMOUNT_REQUIRED
+            return
+        }
+        if (lenderId == borrowerId) {
+            _message.value = UiMessage.SAME_PLAYER
+            return
+        }
+        viewModelScope.launch {
+            repository.lendMoney(gameId, lenderId, borrowerId, amount).fold(
+                onSuccess = {
+                    _message.value = UiMessage.SAVED
+                    onSuccess()
+                },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
+        }
+    }
+
+    fun collectDebt(debtId: Long) {
+        viewModelScope.launch {
+            repository.collectDebt(gameId, debtId).fold(
+                onSuccess = { _message.value = UiMessage.SAVED },
+                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+            )
         }
     }
 

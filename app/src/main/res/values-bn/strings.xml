@@ -12,6 +12,7 @@
     <string name="action_delete">মুছুন</string>
     <string name="action_done">সম্পন্ন</string>
     <string name="action_edit">সম্পাদনা</string>
+    <string name="action_buy">কিনুন</string>
     <string name="action_save">সংরক্ষণ</string>
     <string name="action_undo">ফিরিয়ে নিন</string>
     <string name="menu">মেনু</string>
@@ -148,6 +149,15 @@
     <string name="mark_bankrupt">দেউলিয়া করুন</string>
     <string name="make_current_player">এখনকার খেলোয়াড় করুন</string>
     <string name="houses_value">%1$dটি ঘর</string>
+    <string name="lend_money">টাকা ধার দিন</string>
+    <string name="lender">যিনি ধার দিচ্ছেন</string>
+    <string name="borrower">যিনি ধার নিচ্ছেন</string>
+    <string name="debts_title">ঋণ ও ধার</string>
+    <string name="debt_owes">%1$s %2$s-এর কাছে ঋণী</string>
+    <string name="collect_debt">আদায় করুন</string>
+    <string name="debt_not_enough_cash">যথেষ্ট নগদ নেই। যিনি দিচ্ছেন তাঁর আছে %1$s।</string>
+    <string name="move_to_debt">ঋণে নিন</string>
+    <string name="debt_prompt_body">%1$s-এর যথেষ্ট নগদ নেই। %2$s-এর কাছে %3$s ঋণ যোগ করবেন?</string>
 
     <!-- Properties -->
     <string name="search_properties">সম্পত্তি খুঁজুন</string>
@@ -195,6 +205,8 @@
     <string name="transaction_pot">ফ্রি পার্কিং পট</string>
     <string name="transaction_pot_payout">পট থেকে প্রদান</string>
     <string name="transaction_correction">নগদ সংশোধন</string>
+    <string name="transaction_loan">ঋণ</string>
+    <string name="transaction_debt_collection">ঋণ পরিশোধ</string>
     <string name="transaction_other">অন্য</string>
 
     <!-- History -->

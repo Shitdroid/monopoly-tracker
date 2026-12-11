@@ -60,6 +60,12 @@ fun MoveDialog(
     var diceText by remember { mutableStateOf("") }
     val money = rememberMoneyFormatter(state.board, state.game.digitStyle)
 
+    fun autoDestination(player: Player?, dice: Int) {
+        if (player == null || dice <= 0 || state.board.spaces.isEmpty()) return
+        val target = (player.position + dice) % state.board.spaces.size
+        destination = state.board.spaceAt(target)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.move_player)) },
@@ -70,7 +76,10 @@ fun MoveDialog(
                     activePlayers.forEach { player ->
                         FilterChip(
                             selected = playerId == player.id,
-                            onClick = { playerId = player.id },
+                            onClick = {
+                                playerId = player.id
+                                diceText.toIntOrNull()?.let { autoDestination(player, it) }
+                            },
                             label = { Text(player.name) }
                         )
                     }
@@ -78,7 +87,10 @@ fun MoveDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = diceText,
-                    onValueChange = { value -> diceText = value.filter { it.isDigit() }.take(2) },
+                    onValueChange = { value ->
+                        diceText = value.filter { it.isDigit() }.take(2)
+                        diceText.toIntOrNull()?.let { autoDestination(state.player(playerId), it) }
+                    },
                     label = { Text(stringResource(R.string.dice_total)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -142,7 +154,8 @@ fun RentDialog(
     state: GameState,
     initialSpaceId: String?,
     onDismiss: () -> Unit,
-    onRecord: (spaceId: String, payerId: Long, diceTotal: Int?) -> Unit
+    onRecord: (spaceId: String, payerId: Long, diceTotal: Int?) -> Unit,
+    onAddDebt: (spaceId: String, payerId: Long, ownerId: Long, amount: Long) -> Unit
 ) {
     var spaceId by remember { mutableStateOf(initialSpaceId) }
     var payerId by remember {
@@ -216,6 +229,23 @@ fun RentDialog(
                     if (calc != null) {
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         RentSummary(state = state, calculation = calc, money = money::format)
+                        val payer = state.player(payerId)
+                        val creditor = owner
+                        if (payer != null && creditor != null && calc.amount > payer.cash) {
+                            Text(
+                                stringResource(
+                                    R.string.debt_not_enough_cash,
+                                    money.format(payer.cash)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            OutlinedButton(
+                                onClick = { onAddDebt(space.id, payerId!!, creditor.id, calc.amount) }
+                            ) {
+                                Text(stringResource(R.string.move_to_debt))
+                            }
+                        }
                     }
                 }
             }
@@ -464,13 +494,80 @@ fun PotContributeDialog(
 }
 
 @Composable
+fun LendMoneyDialog(
+    state: GameState,
+    onDismiss: () -> Unit,
+    onConfirm: (lenderId: Long, borrowerId: Long, amount: Long) -> Unit
+) {
+    var lenderId by remember { mutableStateOf(state.activePlayers.firstOrNull()?.id) }
+    var borrowerId by remember { mutableStateOf(state.activePlayers.getOrNull(1)?.id) }
+    var amountText by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.lend_money)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.lender), style = MaterialTheme.typography.labelMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.activePlayers.forEach { player ->
+                        FilterChip(
+                            selected = lenderId == player.id,
+                            onClick = { lenderId = player.id },
+                            label = { Text(player.name) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.borrower), style = MaterialTheme.typography.labelMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.activePlayers.forEach { player ->
+                        FilterChip(
+                            selected = borrowerId == player.id,
+                            onClick = { borrowerId = player.id },
+                            label = { Text(player.name) }
+                        )
+                    }
+                }
+                AmountKeypad(
+                    value = amountText,
+                    onValueChange = { amountText = it },
+                    currency = state.board.currency,
+                    digitStyle = state.game.digitStyle,
+                    presets = listOf(100, 200, 500, 1000, 2000, 5000)
+                )
+            }
+        },
+        confirmButton = {
+            val lender = lenderId
+            val borrower = borrowerId
+            TextButton(
+                onClick = {
+                    val amount = MoneyFormat.parseAmount(amountText)
+                    if (lender != null && borrower != null && amount != null && amount > 0) {
+                        onConfirm(lender, borrower, amount)
+                    }
+                },
+                enabled = lenderId != null && borrowerId != null &&
+                    lenderId != borrowerId && (MoneyFormat.parseAmount(amountText) ?: 0L) > 0
+            ) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
+}
+
+@Composable
 fun LastMovePrompt(
     state: GameState,
     lastMove: LastMove,
     onDismiss: () -> Unit,
     onCollectRent: () -> Unit,
     onRecordTax: () -> Unit,
-    onEditProperty: () -> Unit
+    onEditProperty: () -> Unit,
+    onBuy: () -> Unit
 ) {
     val space = state.board.space(lastMove.spaceId) ?: return
     val owner = state.ownerOf(space.id)
@@ -512,13 +609,28 @@ fun LastMovePrompt(
                     Text(stringResource(R.string.record_tax))
                 }
 
-                space.type.isPurchasable && owner != null && owner.id != player?.id ->
+                space.type.isPurchasable && owner != null && owner.id != player?.id -> Row {
                     TextButton(onClick = onCollectRent) {
                         Text(stringResource(R.string.collect_rent))
                     }
+                    TextButton(onClick = onEditProperty) {
+                        Text(stringResource(R.string.action_edit))
+                    }
+                }
 
-                space.type.isPurchasable -> TextButton(onClick = onEditProperty) {
-                    Text(stringResource(R.string.action_edit))
+                space.type.isPurchasable && owner == null && player != null -> Row {
+                    TextButton(onClick = onBuy) {
+                        Text(stringResource(R.string.action_buy))
+                    }
+                    TextButton(onClick = onEditProperty) {
+                        Text(stringResource(R.string.action_edit))
+                    }
+                }
+
+                space.type.isPurchasable -> Row {
+                    TextButton(onClick = onEditProperty) {
+                        Text(stringResource(R.string.action_edit))
+                    }
                 }
 
                 else -> TextButton(onClick = onDismiss) {
@@ -542,6 +654,8 @@ val defaultTransferTypes: List<TransactionType> = listOf(
     TransactionType.UNMORTGAGE,
     TransactionType.BUILDING,
     TransactionType.TRADE,
+    TransactionType.LOAN,
+    TransactionType.DEBT_COLLECTION,
     TransactionType.OTHER
 )
 
@@ -560,6 +674,8 @@ fun TransactionType.labelRes(): Int = when (this) {
     TransactionType.FREE_PARKING_POT -> R.string.transaction_pot
     TransactionType.POT_PAYOUT -> R.string.transaction_pot_payout
     TransactionType.CORRECTION -> R.string.transaction_correction
+    TransactionType.LOAN -> R.string.transaction_loan
+    TransactionType.DEBT_COLLECTION -> R.string.transaction_debt_collection
     TransactionType.OTHER -> R.string.transaction_other
 }
 

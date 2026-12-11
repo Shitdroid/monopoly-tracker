@@ -86,6 +86,7 @@ fun GameOverviewScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val lastMove by viewModel.lastMove.collectAsStateWithLifecycle()
+    val rentDebtPrompt by viewModel.rentDebtPrompt.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -93,6 +94,7 @@ fun GameOverviewScreen(
     var rentDialogOpen by remember { mutableStateOf(false) }
     var rentSpaceId by remember { mutableStateOf<String?>(null) }
     var potDialogOpen by remember { mutableStateOf(false) }
+    var lendDialogOpen by remember { mutableStateOf(false) }
     var playerDialogId by remember { mutableStateOf<Long?>(null) }
     var spaceDialogId by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -333,8 +335,51 @@ fun GameOverviewScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.properties)) }
                     }
-                    OutlinedButton(onClick = onOpenHistory, enabled = true, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.history))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { lendDialogOpen = true },
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.lend_money)) }
+                        OutlinedButton(
+                            onClick = onOpenHistory,
+                            enabled = true,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.history)) }
+                    }
+                }
+            }
+
+            if (gameState.debts.isNotEmpty()) {
+                item {
+                    SectionCard(title = stringResource(R.string.debts_title)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            gameState.debts.forEach { debt ->
+                                val debtor = gameState.player(debt.debtorId)
+                                val creditor = gameState.player(debt.creditorId)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            stringResource(
+                                                R.string.debt_owes,
+                                                debtor?.name ?: "",
+                                                creditor?.name ?: ""
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            money.format(debt.amount),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { viewModel.collectDebt(debt.id) },
+                                        enabled = gameState.game.status != GameStatus.COMPLETED
+                                    ) { Text(stringResource(R.string.collect_debt)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -475,6 +520,50 @@ fun GameOverviewScreen(
             onRecord = { spaceId, payerId, dice ->
                 rentDialogOpen = false
                 viewModel.collectRent(spaceId, payerId, dice)
+            },
+            onAddDebt = { spaceId, payerId, ownerId, amount ->
+                rentDialogOpen = false
+                viewModel.addToDebt(ownerId, payerId, amount)
+            }
+        )
+    }
+
+    if (lendDialogOpen) {
+        LendMoneyDialog(
+            state = gameState,
+            onDismiss = { lendDialogOpen = false },
+            onConfirm = { lenderId, borrowerId, amount ->
+                lendDialogOpen = false
+                viewModel.lendMoney(lenderId, borrowerId, amount)
+            }
+        )
+    }
+
+    rentDebtPrompt?.let { prompt ->
+        val debtor = gameState.player(prompt.payerId)
+        val creditor = gameState.player(prompt.ownerId)
+        AlertDialog(
+            onDismissRequest = viewModel::dismissRentDebtPrompt,
+            title = { Text(stringResource(R.string.move_to_debt)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.debt_prompt_body,
+                        debtor?.name ?: "",
+                        creditor?.name ?: "",
+                        money.format(prompt.amount)
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmRentDebt) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissRentDebtPrompt) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         )
     }
@@ -518,8 +607,7 @@ fun GameOverviewScreen(
                 onDismiss = viewModel::clearLastMove,
                 onCollectRent = {
                     viewModel.clearLastMove()
-                    rentSpaceId = move.spaceId
-                    rentDialogOpen = true
+                    viewModel.collectRent(move.spaceId, move.playerId, move.diceTotal)
                 },
                 onRecordTax = {
                     viewModel.clearLastMove()
@@ -535,6 +623,10 @@ fun GameOverviewScreen(
                 onEditProperty = {
                     viewModel.clearLastMove()
                     onOpenProperty(move.spaceId)
+                },
+                onBuy = {
+                    viewModel.clearLastMove()
+                    viewModel.quickBuy(move.spaceId, move.playerId)
                 }
             )
         } else {
@@ -620,10 +712,18 @@ fun GameOverviewScreen(
                 },
                 confirmButton = {
                     if (space.type.isPurchasable) {
-                        TextButton(onClick = {
-                            spaceDialogId = null
-                            onOpenProperty(space.id)
-                        }) { Text(stringResource(R.string.action_edit)) }
+                        Row {
+                            if (property.ownerId == null && gameState.currentPlayer != null) {
+                                TextButton(onClick = {
+                                    spaceDialogId = null
+                                    viewModel.quickBuy(space.id, gameState.currentPlayer!!.id)
+                                }) { Text(stringResource(R.string.action_buy)) }
+                            }
+                            TextButton(onClick = {
+                                spaceDialogId = null
+                                onOpenProperty(space.id)
+                            }) { Text(stringResource(R.string.action_edit)) }
+                        }
                     }
                 },
                 dismissButton = {

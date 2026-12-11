@@ -65,8 +65,18 @@ data class PropertyState(
 
 enum class TransactionType {
     RENT, GO_SALARY, TAX, PURCHASE, MORTGAGE, UNMORTGAGE, REPAYMENT, JAIL_FINE,
-    BUILDING, BUILDING_SALE, TRADE, FREE_PARKING_POT, POT_PAYOUT, CORRECTION, OTHER
+    BUILDING, BUILDING_SALE, TRADE, FREE_PARKING_POT, POT_PAYOUT, CORRECTION, OTHER,
+    LOAN, DEBT_COLLECTION
 }
+
+data class Debt(
+    val id: Long,
+    val gameId: Long,
+    val creditorId: Long,
+    val debtorId: Long,
+    val amount: Long,
+    val createdAt: Long
+)
 
 data class TransactionRecord(
     val id: Long,
@@ -104,7 +114,8 @@ data class GameState(
     val properties: Map<String, PropertyState>,
     val transactions: List<TransactionRecord>,
     val events: List<GameEventRecord>,
-    val canUndo: Boolean
+    val canUndo: Boolean,
+    val debts: List<Debt> = emptyList()
 ) {
     val currentPlayer: Player?
         get() = players.firstOrNull { it.id == game.currentPlayerId }
