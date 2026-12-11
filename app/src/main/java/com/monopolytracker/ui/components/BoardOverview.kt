@@ -18,28 +18,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monopolytracker.domain.model.BoardConfig
+import com.monopolytracker.domain.model.BoardLanguage
 import com.monopolytracker.domain.model.BoardSpace
 import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.Player
 import com.monopolytracker.domain.model.PropertyState
-import com.monopolytracker.domain.model.SpaceType
 
 @Composable
 fun BoardOverview(
@@ -53,17 +47,10 @@ fun BoardOverview(
         state.players.filter { !it.bankrupt }.groupBy { it.position }
     }
 
-    var scale by remember { mutableFloatStateOf(1f) }
-    val transformState = rememberTransformableState { zoomChange, _, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 3f)
-    }
-
     Column(
         modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .graphicsLayer(scaleX = scale, scaleY = scale)
-            .transformable(state = transformState)
             .clip(RoundedCornerShape(BoardCornerRadius))
             .background(Color(0xFFDCEFE2))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(BoardCornerRadius))
@@ -117,21 +104,22 @@ private fun BoardCell(
             .clickable(onClick = onClick)
     ) {
         Column(Modifier.fillMaxSize()) {
-            if (groupColor != null) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.32f)
-                        .background(groupColor)
-                )
-            }
+            // The bar height is reserved in every cell, so all labels start at the same level.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(ColourBarHeight)
+                    .background(groupColor ?: Color.Transparent)
+            )
             Text(
                 label(space, board),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 7.sp,
                 lineHeight = 8.sp,
+                textAlign = TextAlign.Center,
                 maxLines = 2,
-                modifier = Modifier.padding(horizontal = 1.dp, vertical = 1.dp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -172,18 +160,7 @@ private fun BoardCell(
 
 private val CellCornerRadius = 2.dp
 private val BoardCornerRadius = CellCornerRadius
+private const val ColourBarHeight = 0.24f
 
-private fun label(space: BoardSpace, board: BoardConfig): String {
-    val useBangla = board.primaryLanguage == com.monopolytracker.domain.model.BoardLanguage.BN
-    val text = if (useBangla) space.name.bn else space.name.en
-    return when (space.type) {
-        SpaceType.GO -> if (useBangla) "GO" else "GO"
-        SpaceType.JAIL -> if (useBangla) "জেল" else "JAIL"
-        SpaceType.FREE_PARKING -> if (useBangla) "বি" else "P"
-        SpaceType.GO_TO_JAIL -> if (useBangla) "!জ" else "!J"
-        SpaceType.CHANCE -> "?"
-        SpaceType.COMMUNITY_CHEST -> if (useBangla) "ভ" else "CC"
-        SpaceType.TAX -> if (useBangla) "কর" else "TAX"
-        else -> if (text.length > 6) text.take(4) else text
-    }
-}
+private fun label(space: BoardSpace, board: BoardConfig): String =
+    if (board.primaryLanguage == BoardLanguage.BN) space.name.bn else space.name.en

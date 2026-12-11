@@ -18,7 +18,7 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 - **Debt and loans** — lend money to a player, move unpaid rent to a debt with the collector's agreement, and collect a debt later. Partial payment is allowed.
 - **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash, properties and debts.
 - **History** — a list of every money and property event in the game.
-- **Board map** — pinch to zoom the board up to 3×. Labels sit under the colour bar, and the board corners match the cell corners.
+- **Board map** — a fixed, full-board view. Each cell shows its full name, cut only with an ellipsis when the space runs out. Labels sit at the same level in every cell, under the colour bar, and the board corners match the cell corners.
 - **Bilingual UI** — English and Bengali, independent of the board edition. Western or Bangla digits, your choice.
 
 ## Screens
