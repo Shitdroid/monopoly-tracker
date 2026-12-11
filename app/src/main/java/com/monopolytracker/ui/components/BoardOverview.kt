@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,21 +54,19 @@ fun BoardOverview(
     }
 
     var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+    val transformState = rememberTransformableState { zoomChange, _, _ ->
         scale = (scale * zoomChange).coerceIn(1f, 3f)
-        offset = if (scale <= 1f) androidx.compose.ui.geometry.Offset.Zero else offset + panChange
     }
 
     Column(
         modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)
+            .graphicsLayer(scaleX = scale, scaleY = scale)
             .transformable(state = transformState)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(BoardCornerRadius))
             .background(Color(0xFFDCEFE2))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(BoardCornerRadius))
             .padding(2.dp)
     ) {
         for (row in 0..10) {
@@ -90,7 +87,7 @@ fun BoardOverview(
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .background(Color(0xFFEAF6EE), RoundedCornerShape(2.dp))
+                                    .background(Color(0xFFEAF6EE), RoundedCornerShape(CellCornerRadius))
                             )
                         }
                     }
@@ -114,28 +111,27 @@ private fun BoardCell(
     Box(
         Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(CellCornerRadius))
             .background(if (isCorner) Color(0xFFF6EEDD) else Color.White)
-            .border(0.5.dp, Color(0xFF9A9488), RoundedCornerShape(2.dp))
+            .border(0.5.dp, Color(0xFF9A9488), RoundedCornerShape(CellCornerRadius))
             .clickable(onClick = onClick)
     ) {
-        if (groupColor != null) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.32f)
-                    .background(groupColor)
-            )
-        }
-        Column(
-            Modifier.fillMaxSize().padding(1.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        Column(Modifier.fillMaxSize()) {
+            if (groupColor != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.32f)
+                        .background(groupColor)
+                )
+            }
             Text(
                 label(space, board),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 7.sp,
-                maxLines = 1,
+                lineHeight = 8.sp,
+                maxLines = 2,
+                modifier = Modifier.padding(horizontal = 1.dp, vertical = 1.dp),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -143,7 +139,7 @@ private fun BoardCell(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .border(1.5.dp, owner.token.color(), RoundedCornerShape(2.dp))
+                    .border(1.5.dp, owner.token.color(), RoundedCornerShape(CellCornerRadius))
             )
         }
         Row(
@@ -173,6 +169,9 @@ private fun BoardCell(
         }
     }
 }
+
+private val CellCornerRadius = 2.dp
+private val BoardCornerRadius = CellCornerRadius
 
 private fun label(space: BoardSpace, board: BoardConfig): String {
     val useBangla = board.primaryLanguage == com.monopolytracker.domain.model.BoardLanguage.BN

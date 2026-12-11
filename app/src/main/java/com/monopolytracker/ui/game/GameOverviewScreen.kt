@@ -62,6 +62,7 @@ import com.monopolytracker.domain.rules.StateValidator
 import com.monopolytracker.ui.components.BoardOverview
 import com.monopolytracker.ui.components.ConfirmDialog
 import com.monopolytracker.ui.components.PlayerCard
+import com.monopolytracker.ui.components.PlayerName
 import com.monopolytracker.ui.components.SectionCard
 import com.monopolytracker.ui.components.text
 import com.monopolytracker.ui.components.rememberMoneyFormatter
@@ -250,8 +251,8 @@ fun GameOverviewScreen(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(
-                                    current.name,
+                                PlayerName(
+                                    player = current,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -419,7 +420,7 @@ fun GameOverviewScreen(
                                 .forEachIndexed { index, player ->
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text("${index + 1}.", modifier = Modifier.width(24.dp))
-                                        Text(player.name, modifier = Modifier.weight(1f))
+                                        PlayerName(player = player, modifier = Modifier.weight(1f))
                                         Text(money.format(AssetCalculator.assetValue(gameState, player)))
                                     }
                                 }

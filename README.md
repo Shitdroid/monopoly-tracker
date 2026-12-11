@@ -4,17 +4,21 @@ An offline Android tracker for real-life Monopoly games. It keeps every player's
 
 The app speaks **English and Bengali**, plays both an **English classic board** and a **Bangla board**, and works with the physical game you already own.
 
-> Status: core MVP. The app builds into a debug APK, but it has not been run on a device or emulator yet. The board values in the JSON files are placeholders and are marked `"verified": false` — check them against your own board before you trust the rent numbers.
+> Status: the features below are in the app and the debug APK builds. The builds are not run on a device or emulator in the build machine, so please test a new APK before you rely on it for a full game. The board data is marked `"verified": true` and uses the classic rents; check it against your own board before you trust the rent numbers.
 
 ## What it does
 
 - **Two ways to start** — create a new game, or record a game that is already in progress through a 3-step wizard that saves a draft.
-- **Player tracking** — cash, board position, jail turns, Get Out of Jail Free cards and bankruptcy.
+- **Player tracking** — cash, board position, jail turns, Get Out of Jail Free cards and bankruptcy. Each player's name is written in the colour of their token.
+- **Dice auto-move** — type the dice total, and the app works out the new square. The move prompt then offers the next step: collect rent, record tax, buy the property or edit it.
+- **One-tap actions** — buy an unowned property or take rent with one tap. The app uses the dice total of the last move for the rent.
 - **Property tracking** — owner, mortgage state, houses and hotel per space, grouped by colour set.
 - **Rent helper** — shows the rent with its basis (base rent, monopoly bonus, houses, hotel, railway count, utility dice total) and asks you to confirm before money moves.
 - **Money moves** — rent, tax, Go salary, jail fine, Free Parking pot and free transfers between players, with a keypad and quick amount presets.
-- **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash and properties.
+- **Debt and loans** — lend money to a player, move unpaid rent to a debt with the collector's agreement, and collect a debt later. Partial payment is allowed.
+- **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash, properties and debts.
 - **History** — a list of every money and property event in the game.
+- **Board map** — pinch to zoom the board up to 3×. Labels sit under the colour bar, and the board corners match the cell corners.
 - **Bilingual UI** — English and Bengali, independent of the board edition. Western or Bangla digits, your choice.
 
 ## Screens
@@ -24,7 +28,7 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 | Game list | Open a saved game, start a new one, or record an existing one |
 | New game | Choose board, players, tokens and starting cash |
 | Existing game wizard | Enter the state of a game already on the table, with draft saving |
-| Game overview | Current player, board map for orientation, players and pot |
+| Game overview | Current player, board map, players, pot, debts and final standings |
 | Properties | Grouped property list — the main editing surface |
 | Property editor | Owner, mortgage, houses, rent collection |
 | Transfer | Move money between players or the bank |
@@ -88,7 +92,7 @@ Out of scope for the MVP, planned next:
 - Trade wizard between players
 - Hard enforcement of the house and hotel supply
 - Full bankruptcy settlement
-- Net worth and a final scoreboard
+- Player-to-player debt settlement inside the bankruptcy flow
 
 ## Third-party notices
 

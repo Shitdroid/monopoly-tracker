@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,25 @@ import com.monopolytracker.domain.model.TokenColor
 import com.monopolytracker.domain.rules.MoneyFormat
 
 fun TokenColor.color(): Color = Color(android.graphics.Color.parseColor(hex))
+
+@Composable
+fun PlayerName(
+    player: Player,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = 1
+) {
+    Text(
+        player.name,
+        modifier = modifier,
+        style = style,
+        color = player.token.color(),
+        fontWeight = fontWeight,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
+    )
+}
 
 class MoneyFormatter(private val currency: BoardCurrency, private val digitStyle: DigitStyle) {
     fun format(amount: Long): String = MoneyFormat.money(amount, currency, digitStyle)
@@ -88,11 +108,9 @@ fun PlayerCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlayerDot(player.token, 14)
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    player.name,
+                PlayerName(
+                    player = player,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }
@@ -204,7 +222,7 @@ fun PlayerFilterRow(
             FilterChip(
                 selected = selectedId == player.id,
                 onClick = { onSelect(player.id) },
-                label = { Text(player.name, maxLines = 1) },
+                label = { PlayerName(player = player, style = MaterialTheme.typography.labelLarge) },
                 leadingIcon = { PlayerDot(player.token, 10) }
             )
         }
