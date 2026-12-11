@@ -54,8 +54,10 @@ import com.monopolytracker.AppContainer
 import com.monopolytracker.R
 import com.monopolytracker.domain.model.DigitStyle
 import com.monopolytracker.domain.model.GameState
+import com.monopolytracker.domain.model.SpaceType
 import com.monopolytracker.domain.model.GameStatus
 import com.monopolytracker.domain.model.TransactionType
+import com.monopolytracker.domain.rules.AssetCalculator
 import com.monopolytracker.domain.rules.StateValidator
 import com.monopolytracker.ui.components.BoardOverview
 import com.monopolytracker.ui.components.ConfirmDialog
@@ -201,6 +203,19 @@ fun GameOverviewScreen(
                             }
                         )
                         DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (gameState.game.houseSaleFullPrice)
+                                        stringResource(R.string.house_sale_full_price) + ": on"
+                                    else stringResource(R.string.house_sale_full_price) + ": off"
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                viewModel.setHouseSaleFullPrice(!gameState.game.houseSaleFullPrice)
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.complete_game)) },
                             onClick = {
                                 menuOpen = false
@@ -249,7 +264,10 @@ fun GameOverviewScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Button(onClick = viewModel::endTurn) {
+                            Button(
+                                onClick = viewModel::endTurn,
+                                enabled = gameState.game.status != GameStatus.COMPLETED
+                            ) {
                                 Text(stringResource(R.string.end_turn))
                             }
                         }
@@ -291,6 +309,7 @@ fun GameOverviewScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { moveDialogOpen = true },
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.move_player)) }
                         OutlinedButton(
@@ -298,20 +317,23 @@ fun GameOverviewScreen(
                                 rentSpaceId = null
                                 rentDialogOpen = true
                             },
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.collect_rent)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = onOpenTransfer,
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.record_transfer)) }
                         OutlinedButton(
                             onClick = onOpenProperties,
+                            enabled = gameState.game.status != GameStatus.COMPLETED,
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.properties)) }
                     }
-                    OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onOpenHistory, enabled = true, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.history))
                     }
                 }
@@ -338,6 +360,24 @@ fun GameOverviewScreen(
                             ) {
                                 Text(stringResource(R.string.collect_pot_for_current))
                             }
+                        }
+                    }
+                }
+            }
+
+            if (gameState.game.status == GameStatus.COMPLETED) {
+                item {
+                    SectionCard(title = "Final standings") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            gameState.players
+                                .sortedByDescending { AssetCalculator.assetValue(gameState, it) }
+                                .forEachIndexed { index, player ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${index + 1}.", modifier = Modifier.width(24.dp))
+                                        Text(player.name, modifier = Modifier.weight(1f))
+                                        Text(money.format(AssetCalculator.assetValue(gameState, player)))
+                                    }
+                                }
                         }
                     }
                 }
@@ -540,6 +580,41 @@ fun GameOverviewScreen(
                                 ),
                                 style = MaterialTheme.typography.labelSmall
                             )
+                            if (space.type == SpaceType.PROPERTY) {
+                                Text(
+                                    stringResource(
+                                        R.string.rent_base
+                                    ) + ": " + money.format(data.baseRent),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                data.rentWithHouses.forEachIndexed { index, rent ->
+                                    Text(
+                                        stringResource(R.string.rent_houses, index + 1) + ": " + money.format(rent),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                                Text(
+                                    stringResource(R.string.rent_hotel) + ": " + money.format(data.rentWithHotel),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            if (space.type == SpaceType.RAILWAY) {
+                                gameState.board.rules.railwayRents.forEachIndexed { index, rent ->
+                                    Text(
+                                        stringResource(R.string.rent_railways, index + 1) + ": " + money.format(rent),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                            if (space.type == SpaceType.UTILITY) {
+                                gameState.board.rules.utilityMultipliers.forEachIndexed { index, multiplier ->
+                                    Text(
+                                        stringResource(R.string.rent_utilities, index + 1) + ": " +
+                                            stringResource(R.string.rent_utility_value, multiplier),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
                         }
                     }
                 },

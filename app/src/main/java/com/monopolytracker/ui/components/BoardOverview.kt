@@ -114,7 +114,7 @@ private fun BoardCell(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                label(space),
+                label(space, board),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 7.sp,
                 maxLines = 1,
@@ -156,16 +156,17 @@ private fun BoardCell(
     }
 }
 
-private fun label(space: BoardSpace): String {
-    val text = space.name.en
+private fun label(space: BoardSpace, board: BoardConfig): String {
+    val useBangla = board.primaryLanguage == com.monopolytracker.domain.model.BoardLanguage.BN
+    val text = if (useBangla) space.name.bn else space.name.en
     return when (space.type) {
-        SpaceType.GO -> "GO"
-        SpaceType.JAIL -> "JAIL"
-        SpaceType.FREE_PARKING -> "P"
-        SpaceType.GO_TO_JAIL -> "!J"
+        SpaceType.GO -> if (useBangla) "GO" else "GO"
+        SpaceType.JAIL -> if (useBangla) "জেল" else "JAIL"
+        SpaceType.FREE_PARKING -> if (useBangla) "বি" else "P"
+        SpaceType.GO_TO_JAIL -> if (useBangla) "!জ" else "!J"
         SpaceType.CHANCE -> "?"
-        SpaceType.COMMUNITY_CHEST -> "CC"
-        SpaceType.TAX -> "TAX"
+        SpaceType.COMMUNITY_CHEST -> if (useBangla) "ভ" else "CC"
+        SpaceType.TAX -> if (useBangla) "কর" else "TAX"
         else -> if (text.length > 6) text.take(4) else text
     }
 }

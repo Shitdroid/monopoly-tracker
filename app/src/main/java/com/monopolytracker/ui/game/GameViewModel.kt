@@ -218,6 +218,10 @@ class GameViewModel(
         viewModelScope.launch { repository.setDigitStyle(gameId, style) }
     }
 
+    fun setHouseSaleFullPrice(fullPrice: Boolean) {
+        viewModelScope.launch { repository.setHouseSaleFullPrice(gameId, fullPrice) }
+    }
+
     fun setStatus(status: GameStatus) {
         viewModelScope.launch {
             repository.setGameStatus(gameId, status)

@@ -51,6 +51,7 @@
     <string name="house_rules">House rules</string>
     <string name="free_parking_rule">Free Parking pot</string>
     <string name="enforce_inventory">Enforce house and hotel inventory</string>
+    <string name="house_sale_full_price">Sell houses and hotels at full price</string>
     <string name="number_display">Number display</string>
     <string name="digits_western">Western digits (123)</string>
     <string name="digits_bangla">Bangla digits (১২৩)</string>

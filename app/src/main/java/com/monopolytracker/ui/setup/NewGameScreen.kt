@@ -213,6 +213,11 @@ fun NewGameScreen(
                             checked = state.enforceInventory,
                             onCheckedChange = viewModel::setEnforceInventory
                         )
+                        SwitchRow(
+                            label = stringResource(R.string.house_sale_full_price),
+                            checked = state.houseSaleFullPrice,
+                            onCheckedChange = viewModel::setHouseSaleFullPrice
+                        )
                         Text(
                             stringResource(R.string.number_display),
                             style = MaterialTheme.typography.labelMedium,

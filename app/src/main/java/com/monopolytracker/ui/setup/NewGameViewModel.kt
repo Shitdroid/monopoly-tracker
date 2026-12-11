@@ -31,6 +31,7 @@ data class NewGameState(
     val startingPlayerIndex: Int = 0,
     val freeParkingEnabled: Boolean = false,
     val enforceInventory: Boolean = false,
+    val houseSaleFullPrice: Boolean = false,
     val digitStyle: DigitStyle = DigitStyle.WESTERN,
     val saving: Boolean = false
 ) {
@@ -120,6 +121,10 @@ class NewGameViewModel(private val container: AppContainer) : ViewModel() {
         _state.value = _state.value.copy(enforceInventory = enabled)
     }
 
+    fun setHouseSaleFullPrice(enabled: Boolean) {
+        _state.value = _state.value.copy(houseSaleFullPrice = enabled)
+    }
+
     fun setDigitStyle(style: DigitStyle) {
         _state.value = _state.value.copy(digitStyle = style)
     }
@@ -147,6 +152,7 @@ class NewGameViewModel(private val container: AppContainer) : ViewModel() {
                 startingPlayerIndex = state.startingPlayerIndex,
                 freeParkingEnabled = state.freeParkingEnabled,
                 enforceInventory = state.enforceInventory,
+                houseSaleFullPrice = state.houseSaleFullPrice,
                 digitStyle = state.digitStyle
             )
             container.gameRepository.createNewGame(input).fold(

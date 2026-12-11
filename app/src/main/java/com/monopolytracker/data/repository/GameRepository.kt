@@ -44,6 +44,7 @@ data class NewGameInput(
     val startingPlayerIndex: Int,
     val freeParkingEnabled: Boolean,
     val enforceInventory: Boolean,
+    val houseSaleFullPrice: Boolean,
     val digitStyle: DigitStyle
 )
 
@@ -75,6 +76,7 @@ data class ExistingGameInput(
     val freeParkingEnabled: Boolean,
     val freeParkingPot: Long,
     val enforceInventory: Boolean,
+    val houseSaleFullPrice: Boolean,
     val housesInBank: Int,
     val hotelsInBank: Int,
     val digitStyle: DigitStyle
@@ -167,6 +169,7 @@ class GameRepository(
                     freeParkingEnabled = input.freeParkingEnabled,
                     freeParkingPot = 0L,
                     enforceInventory = input.enforceInventory,
+                    houseSaleFullPrice = input.houseSaleFullPrice,
                     housesInBank = board.rules.houseSupply,
                     hotelsInBank = board.rules.hotelSupply,
                     digitStyle = input.digitStyle.name,
@@ -229,6 +232,7 @@ class GameRepository(
                     freeParkingEnabled = input.freeParkingEnabled,
                     freeParkingPot = if (input.freeParkingEnabled) input.freeParkingPot else 0L,
                     enforceInventory = input.enforceInventory,
+                    houseSaleFullPrice = input.houseSaleFullPrice,
                     housesInBank = input.housesInBank,
                     hotelsInBank = input.hotelsInBank,
                     digitStyle = input.digitStyle.name,
@@ -425,7 +429,7 @@ class GameRepository(
                 )
             }
             if (change.recordMoney) {
-                propertyMoneyMoves(board, space, before, updated).forEach { move ->
+                propertyMoneyMoves(board, space, before, updated, game.houseSaleFullPrice).forEach { move ->
                     moveCash(
                         gameId, groupId, move.type, move.fromPlayerId, move.toPlayerId,
                         move.amount, space.id, move.note
@@ -653,6 +657,13 @@ class GameRepository(
         }
     }
 
+    suspend fun setHouseSaleFullPrice(gameId: Long, fullPrice: Boolean) {
+        database.withTransaction {
+            val game = gameDao.get(gameId) ?: return@withTransaction
+            gameDao.update(game.copy(houseSaleFullPrice = fullPrice, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
     suspend fun setGameStatus(gameId: Long, status: GameStatus): Result<Unit> = runCatching {
         database.withTransaction {
             val game = gameDao.get(gameId) ?: error("Game not found")
@@ -702,10 +713,12 @@ class GameRepository(
         board: BoardConfig,
         space: BoardSpace,
         before: PropertyState,
-        after: PropertyState
+        after: PropertyState,
+        gameHouseSaleFullPrice: Boolean = false
     ): List<MoneyMove> {
         val data = space.property ?: return emptyList()
         val moves = mutableListOf<MoneyMove>()
+        val saleFactor = if (gameHouseSaleFullPrice) 1 else 2
         if (before.ownerId == null && after.ownerId != null) {
             moves += MoneyMove(after.ownerId, null, data.price, TransactionType.PURCHASE, "purchase")
         }
@@ -733,7 +746,7 @@ class GameRepository(
         }
         if (houseDelta < 0 && after.ownerId != null) {
             moves += MoneyMove(
-                null, after.ownerId, data.buildingCost * -houseDelta / 2,
+                null, after.ownerId, data.buildingCost * -houseDelta / saleFactor,
                 TransactionType.BUILDING_SALE, "sell building"
             )
         }
@@ -745,7 +758,7 @@ class GameRepository(
         }
         if (before.hotel && !after.hotel && after.ownerId != null) {
             moves += MoneyMove(
-                null, after.ownerId, data.buildingCost / 2,
+                null, after.ownerId, data.buildingCost / saleFactor,
                 TransactionType.BUILDING_SALE, "sell hotel"
             )
         }

@@ -51,6 +51,7 @@
     <string name="house_rules">ঘরের নিয়ম</string>
     <string name="free_parking_rule">ফ্রি পার্কিং পট</string>
     <string name="enforce_inventory">ঘর ও হোটেলের মজুত হিসাব রাখুন</string>
+    <string name="house_sale_full_price">ঘর ও হোটেল পূর্ণ দামে বিক্রি করুন</string>
     <string name="number_display">সংখ্যার রূপ</string>
     <string name="digits_western">ইংরেজি সংখ্যা (123)</string>
     <string name="digits_bangla">বাংলা সংখ্যা (১২৩)</string>

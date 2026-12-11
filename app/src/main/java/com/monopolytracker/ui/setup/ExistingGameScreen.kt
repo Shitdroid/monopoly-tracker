@@ -168,6 +168,7 @@ fun ExistingGameScreen(
                     onFreeParking = viewModel::setFreeParking,
                     onPot = viewModel::setFreeParkingPot,
                     onEnforceInventory = viewModel::setEnforceInventory,
+                    onHouseSaleFullPrice = viewModel::setHouseSaleFullPrice,
                     onHousesInBank = viewModel::setHousesInBank,
                     onHotelsInBank = viewModel::setHotelsInBank
                 )
@@ -272,6 +273,7 @@ private fun WizardPlayersStep(
     onFreeParking: (Boolean) -> Unit,
     onPot: (String) -> Unit,
     onEnforceInventory: (Boolean) -> Unit,
+    onHouseSaleFullPrice: (Boolean) -> Unit,
     onHousesInBank: (String) -> Unit,
     onHotelsInBank: (String) -> Unit
 ) {
@@ -444,6 +446,11 @@ private fun WizardPlayersStep(
                         label = stringResource(R.string.enforce_inventory),
                         checked = state.enforceInventory,
                         onCheckedChange = onEnforceInventory
+                    )
+                    SwitchRow(
+                        label = stringResource(R.string.house_sale_full_price),
+                        checked = state.houseSaleFullPrice,
+                        onCheckedChange = onHouseSaleFullPrice
                     )
                     if (state.enforceInventory) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -55,6 +55,7 @@ data class WizardState(
     val freeParkingEnabled: Boolean = false,
     val freeParkingPot: String = "",
     val enforceInventory: Boolean = false,
+    val houseSaleFullPrice: Boolean = false,
     val housesInBank: String = "",
     val hotelsInBank: String = "",
     val players: List<WizardPlayer> = emptyList(),
@@ -123,6 +124,8 @@ class ExistingGameViewModel(
     fun setFreeParkingPot(value: String) = update { it.copy(freeParkingPot = value) }
 
     fun setEnforceInventory(enabled: Boolean) = update { it.copy(enforceInventory = enabled) }
+
+    fun setHouseSaleFullPrice(enabled: Boolean) = update { it.copy(houseSaleFullPrice = enabled) }
 
     fun setHousesInBank(value: String) = update { it.copy(housesInBank = value) }
 
@@ -243,6 +246,7 @@ class ExistingGameViewModel(
             freeParkingEnabled = state.freeParkingEnabled,
             freeParkingPot = MoneyFormat.parseAmount(state.freeParkingPot) ?: 0L,
             enforceInventory = state.enforceInventory,
+            houseSaleFullPrice = state.houseSaleFullPrice,
             housesInBank = state.housesInBank.toIntOrNull() ?: board.rules.houseSupply,
             hotelsInBank = state.hotelsInBank.toIntOrNull() ?: board.rules.hotelSupply,
             digitStyle = state.digitStyle,
@@ -295,6 +299,7 @@ class ExistingGameViewModel(
                 freeParkingEnabled = state.freeParkingEnabled,
                 freeParkingPot = MoneyFormat.parseAmount(state.freeParkingPot) ?: 0L,
                 enforceInventory = state.enforceInventory,
+                houseSaleFullPrice = state.houseSaleFullPrice,
                 housesInBank = state.housesInBank.toIntOrNull() ?: board.rules.houseSupply,
                 hotelsInBank = state.hotelsInBank.toIntOrNull() ?: board.rules.hotelSupply,
                 digitStyle = state.digitStyle

@@ -29,6 +29,7 @@ data class Game(
     val freeParkingEnabled: Boolean,
     val freeParkingPot: Long,
     val enforceInventory: Boolean,
+    val houseSaleFullPrice: Boolean,
     val housesInBank: Int,
     val hotelsInBank: Int,
     val digitStyle: DigitStyle,
