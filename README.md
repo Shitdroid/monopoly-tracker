@@ -1,0 +1,95 @@
+# Monopoly Tracker
+
+An offline Android tracker for real-life Monopoly games. It keeps every player's cash, position, jail status and properties in one place, so nobody has to do the maths by hand or leave paper notes on the table.
+
+The app speaks **English and Bengali**, plays both an **English classic board** and a **Bangla board**, and works with the physical game you already own.
+
+> Status: core MVP. The app builds into a debug APK, but it has not been run on a device or emulator yet. The board values in the JSON files are placeholders and are marked `"verified": false` — check them against your own board before you trust the rent numbers.
+
+## What it does
+
+- **Two ways to start** — create a new game, or record a game that is already in progress through a 3-step wizard that saves a draft.
+- **Player tracking** — cash, board position, jail turns, Get Out of Jail Free cards and bankruptcy.
+- **Property tracking** — owner, mortgage state, houses and hotel per space, grouped by colour set.
+- **Rent helper** — shows the rent with its basis (base rent, monopoly bonus, houses, hotel, railway count, utility dice total) and asks you to confirm before money moves.
+- **Money moves** — rent, tax, Go salary, jail fine, Free Parking pot and free transfers between players, with a keypad and quick amount presets.
+- **Undo** — every operation is stored as a snapshot. One tap puts the game back the way it was, including cash and properties.
+- **History** — a list of every money and property event in the game.
+- **Bilingual UI** — English and Bengali, independent of the board edition. Western or Bangla digits, your choice.
+
+## Screens
+
+| Screen | Purpose |
+| --- | --- |
+| Game list | Open a saved game, start a new one, or record an existing one |
+| New game | Choose board, players, tokens and starting cash |
+| Existing game wizard | Enter the state of a game already on the table, with draft saving |
+| Game overview | Current player, board map for orientation, players and pot |
+| Properties | Grouped property list — the main editing surface |
+| Property editor | Owner, mortgage, houses, rent collection |
+| Transfer | Move money between players or the bank |
+| History | Event log for the game |
+
+## Tech stack
+
+- **Kotlin** with **Jetpack Compose** (Material 3)
+- **Room** for local storage, **KSP** for the compiler
+- **ViewModel + StateFlow** with a repository layer over Room
+- **Navigation Compose**
+- Board data as versioned **JSON** in `app/src/main/assets/boards/`
+- Bundled **Noto Sans Bengali** font (SIL Open Font License)
+
+Versions are pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml): AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Room 2.8.5, minSdk 26, targetSdk 37.
+
+## Project layout
+
+```
+app/src/main/java/com/monopolytracker/
+├── data/
+│   ├── board/        JSON loading and config validation
+│   ├── local/        Room entities, DAOs, database, snapshot codec
+│   └── repository/   GameRepository — all game operations and undo
+├── domain/
+│   ├── model/        Board, Game, transactions and events
+│   └── rules/        RentCalculator, MoneyFormat, StateValidator
+└── ui/
+    ├── common/       Shared Compose components
+    ├── games/ setup/ overview/ properties/ transfer/ history/
+    └── theme/
+app/src/main/assets/boards/   bangla_monopoly_v1.json, english_monopoly_classic_v1.json
+app/src/main/res/values/      strings.xml (English)
+app/src/main/res/values-bn/   strings.xml (Bengali)
+```
+
+## Build and run
+
+You need **Android Studio** (latest stable) with **JDK 17** and the Android SDK for API 37 installed.
+
+1. Open the project folder in Android Studio and let Gradle sync.
+2. Run the `app` configuration on a device or emulator with Android 8.0 (API 26) or newer.
+
+From the command line:
+
+```bash
+./gradlew :app:assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Board data
+
+Each board is a JSON file with 40 spaces, colour groups, prices, rents, mortgage values and rules such as starting cash, Go salary and jail fine. Property names follow the board's own language, so the Bangla board shows Bengali names even when the UI is in English.
+
+To correct a board, edit the JSON, set `"verified": true` and bump `dataVersion`. No Kotlin change is needed.
+
+## Roadmap
+
+Out of scope for the MVP, planned next:
+
+- Trade wizard between players
+- Hard enforcement of the house and hotel supply
+- Full bankruptcy settlement
+- Net worth and a final scoreboard
+
+## Third-party notices
+
+`res/font/noto_sans_bengali.ttf` is Noto Sans Bengali by Google, under the SIL Open Font License. The licence text is in [`app/src/main/assets/OFL-NotoSansBengali.txt`](app/src/main/assets/OFL-NotoSansBengali.txt).
