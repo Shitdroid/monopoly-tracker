@@ -54,7 +54,7 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 
 Versions are pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml): AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Room 2.8.5, minSdk 26, targetSdk 37.
 
-Unit tests use **JUnit 4** and **Robolectric** and run on a normal JVM with no emulator. They cover the rent, asset and validation rules, the group house rule, import repair, repository operations on an in-memory Room database, and the Room migrations from version 1 to 3.
+Unit tests use **JUnit 4** and **Robolectric** and run on a normal JVM with no emulator. They cover the rent, asset and validation rules, the group house rule, import repair, repository operations on an in-memory Room database, and the Room migrations from version 1 to 3. GitHub Actions runs these tests before it builds the debug APK.
 
 ## Project layout
 
