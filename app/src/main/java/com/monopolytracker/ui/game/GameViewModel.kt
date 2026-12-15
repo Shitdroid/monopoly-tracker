@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.monopolytracker.AppContainer
 import com.monopolytracker.data.repository.JailReleaseMethod
+import com.monopolytracker.data.repository.NegativeCashError
 import com.monopolytracker.data.repository.PropertyChange
 import com.monopolytracker.data.repository.RentOutcome
 import com.monopolytracker.data.repository.TradeOffer
+import com.monopolytracker.domain.rules.BuildDirection
 import com.monopolytracker.domain.model.DigitStyle
 import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.GameStatus
@@ -27,11 +29,15 @@ data class LastMove(
     val diceTotal: Int? = null
 )
 
-data class RentDebtPrompt(
-    val spaceId: String,
-    val payerId: Long,
-    val ownerId: Long,
-    val amount: Long
+/**
+ * Shown when an action would take a player's cash below zero. Confirming repeats the same
+ * action with the negative cash allowed.
+ */
+data class NegativeCashPrompt(
+    val playerName: String,
+    val cash: Long,
+    val payment: Long,
+    val onConfirm: () -> Unit
 )
 
 class GameViewModel(
@@ -50,8 +56,8 @@ class GameViewModel(
     private val _lastMove = MutableStateFlow<LastMove?>(null)
     val lastMove: StateFlow<LastMove?> = _lastMove.asStateFlow()
 
-    private val _rentDebtPrompt = MutableStateFlow<RentDebtPrompt?>(null)
-    val rentDebtPrompt: StateFlow<RentDebtPrompt?> = _rentDebtPrompt.asStateFlow()
+    private val _negativePrompt = MutableStateFlow<NegativeCashPrompt?>(null)
+    val negativePrompt: StateFlow<NegativeCashPrompt?> = _negativePrompt.asStateFlow()
 
     private val _turnMessage = MutableStateFlow<String?>(null)
     val turnMessage: StateFlow<String?> = _turnMessage.asStateFlow()
@@ -60,8 +66,49 @@ class GameViewModel(
         _turnMessage.value = null
     }
 
-    fun dismissRentDebtPrompt() {
-        _rentDebtPrompt.value = null
+    fun dismissNegativePrompt() {
+        _negativePrompt.value = null
+    }
+
+    fun confirmNegativePrompt() {
+        val prompt = _negativePrompt.value ?: return
+        _negativePrompt.value = null
+        prompt.onConfirm()
+    }
+
+    /**
+     * Runs a money action. If it fails because cash would go below zero, the viewer sees a
+     * confirmation prompt and the action runs again with the negative cash allowed.
+     */
+    private fun <T> cashAware(
+        onResult: (Result<T>) -> Unit,
+        action: suspend (allowNegative: Boolean) -> Result<T>
+    ) {
+        viewModelScope.launch {
+            val result = action(false)
+            val error = result.exceptionOrNull() as? NegativeCashError
+            if (error == null) {
+                onResult(result)
+            } else {
+                _negativePrompt.value = NegativeCashPrompt(
+                    playerName = error.playerName,
+                    cash = error.cash,
+                    payment = error.payment,
+                    onConfirm = {
+                        viewModelScope.launch { onResult(action(true)) }
+                    }
+                )
+            }
+        }
+    }
+
+    private fun saved(onSuccess: () -> Unit = {}) = { result: Result<*> ->
+        if (result.isSuccess) {
+            _message.value = UiMessage.SAVED
+            onSuccess()
+        } else {
+            _message.value = UiMessage.GENERIC_ERROR
+        }
     }
 
     fun dismissMessage() {
@@ -92,9 +139,14 @@ class GameViewModel(
         }
     }
 
-    fun collectRent(spaceId: String, payerId: Long, diceTotal: Int?) {
+    fun collectRent(
+        spaceId: String,
+        payerId: Long,
+        diceTotal: Int?,
+        allowNegative: Boolean = false
+    ) {
         viewModelScope.launch {
-            when (val outcome = repository.collectRent(gameId, spaceId, payerId, diceTotal)) {
+            when (val outcome = repository.collectRent(gameId, spaceId, payerId, diceTotal, allowNegative)) {
                 is RentOutcome.Recorded -> _message.value = UiMessage.RENT_RECORDED
                 is RentOutcome.NeedsDiceTotal -> _message.value = UiMessage.RENT_NEEDS_DICE
                 is RentOutcome.Blocked -> _message.value = when (outcome.reason) {
@@ -104,38 +156,18 @@ class GameViewModel(
                 }
 
                 is RentOutcome.InsufficientCash -> {
-                    val current = state.value
-                    val ownerId = current?.property(spaceId)?.ownerId
-                    if (ownerId != null) {
-                        _rentDebtPrompt.value = RentDebtPrompt(
-                            spaceId = spaceId,
-                            payerId = payerId,
-                            ownerId = ownerId,
-                            amount = outcome.amount
-                        )
-                    } else {
-                        _message.value = UiMessage.GENERIC_ERROR
-                    }
+                    _negativePrompt.value = NegativeCashPrompt(
+                        playerName = state.value?.player(payerId)?.name ?: "",
+                        cash = outcome.available,
+                        payment = outcome.amount,
+                        onConfirm = {
+                            collectRent(spaceId, payerId, diceTotal, allowNegative = true)
+                        }
+                    )
                 }
 
                 is RentOutcome.Failed -> _message.value = UiMessage.GENERIC_ERROR
             }
-        }
-    }
-
-    fun confirmRentDebt() {
-        val prompt = _rentDebtPrompt.value ?: return
-        viewModelScope.launch {
-            repository.addToDebt(gameId, prompt.ownerId, prompt.payerId, prompt.amount).fold(
-                onSuccess = {
-                    _rentDebtPrompt.value = null
-                    _message.value = UiMessage.SAVED
-                },
-                onFailure = {
-                    _rentDebtPrompt.value = null
-                    _message.value = UiMessage.GENERIC_ERROR
-                }
-            )
         }
     }
 
@@ -148,12 +180,9 @@ class GameViewModel(
         }
     }
 
-    fun quickBuy(spaceId: String, buyerId: Long) {
-        viewModelScope.launch {
-            repository.quickBuy(gameId, spaceId, buyerId).fold(
-                onSuccess = { _message.value = UiMessage.SAVED },
-                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
-            )
+    fun quickBuy(spaceId: String, buyerId: Long, onSuccess: () -> Unit = {}) {
+        cashAware(saved(onSuccess)) { allow ->
+            repository.quickBuy(gameId, spaceId, buyerId, allowNegative = allow)
         }
     }
 
@@ -166,14 +195,8 @@ class GameViewModel(
             _message.value = UiMessage.SAME_PLAYER
             return
         }
-        viewModelScope.launch {
-            repository.lendMoney(gameId, lenderId, borrowerId, amount).fold(
-                onSuccess = {
-                    _message.value = UiMessage.SAVED
-                    onSuccess()
-                },
-                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
-            )
+        cashAware(saved(onSuccess)) { allow ->
+            repository.lendMoney(gameId, lenderId, borrowerId, amount, allowNegative = allow)
         }
     }
 
@@ -187,15 +210,18 @@ class GameViewModel(
     }
 
     fun trade(offer: TradeOffer, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            repository.trade(gameId, offer).fold(
-                onSuccess = {
-                    _message.value = UiMessage.SAVED
-                    onSuccess()
-                },
-                onFailure = { _message.value = UiMessage.TRADE_FAILED }
-            )
-        }
+        cashAware(
+            onResult = { result ->
+                result.fold(
+                    onSuccess = {
+                        _message.value = UiMessage.SAVED
+                        onSuccess()
+                    },
+                    onFailure = { _message.value = UiMessage.TRADE_FAILED }
+                )
+            },
+            action = { allow -> repository.trade(gameId, offer, allowNegative = allow) }
+        )
     }
 
     fun settleAuction(
@@ -204,15 +230,32 @@ class GameViewModel(
         amount: Long,
         onSuccess: () -> Unit = {}
     ) {
-        viewModelScope.launch {
-            repository.settleAuction(gameId, spaceId, winnerId, amount).fold(
-                onSuccess = {
-                    _message.value = UiMessage.SAVED
-                    onSuccess()
-                },
-                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
-            )
+        cashAware(saved(onSuccess)) { allow ->
+            repository.settleAuction(gameId, spaceId, winnerId, amount, allowNegative = allow)
         }
+    }
+
+    fun buildGroup(
+        groupId: String,
+        direction: BuildDirection,
+        count: Int,
+        recordMoney: Boolean = true,
+        onSuccess: () -> Unit = {}
+    ) {
+        cashAware(
+            onResult = { result ->
+                result.fold(
+                    onSuccess = {
+                        _message.value = UiMessage.SAVED
+                        onSuccess()
+                    },
+                    onFailure = { _message.value = UiMessage.GROUP_BUILD_FAILED }
+                )
+            },
+            action = { allow ->
+                repository.buildGroup(gameId, groupId, direction, count, recordMoney, allowNegative = allow)
+            }
+        )
     }
 
     fun settleBankruptcy(playerId: Long, creditorId: Long?, onSuccess: () -> Unit = {}) {
@@ -228,15 +271,20 @@ class GameViewModel(
     }
 
     fun applyProperty(change: PropertyChange, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            repository.applyPropertyChange(gameId, change).fold(
-                onSuccess = {
-                    _message.value = UiMessage.SAVED
-                    onSuccess()
-                },
-                onFailure = { _message.value = UiMessage.PROPERTY_INVALID }
-            )
-        }
+        cashAware(
+            onResult = { result ->
+                result.fold(
+                    onSuccess = {
+                        _message.value = UiMessage.SAVED
+                        onSuccess()
+                    },
+                    onFailure = { _message.value = UiMessage.PROPERTY_INVALID }
+                )
+            },
+            action = { allow ->
+                repository.applyPropertyChange(gameId, change.copy(allowNegative = allow))
+            }
+        )
     }
 
     fun transfer(
@@ -254,19 +302,14 @@ class GameViewModel(
             _message.value = UiMessage.SAME_PLAYER
             return
         }
-        viewModelScope.launch {
+        cashAware(saved(onSuccess)) { allow ->
             repository.transferMoney(
                 gameId = gameId,
                 type = type,
                 fromPlayerId = fromPlayerId,
                 toPlayerId = toPlayerId,
-                amount = amount
-            ).fold(
-                onSuccess = {
-                    _message.value = UiMessage.SAVED
-                    onSuccess()
-                },
-                onFailure = { _message.value = UiMessage.GENERIC_ERROR }
+                amount = amount,
+                allowNegative = allow
             )
         }
     }
@@ -279,12 +322,15 @@ class GameViewModel(
     }
 
     fun releaseFromJail(playerId: Long, method: JailReleaseMethod) {
-        viewModelScope.launch {
-            repository.releaseFromJail(gameId, playerId, method).onFailure {
-                _message.value = if (method == JailReleaseMethod.USED_CARD) UiMessage.NO_JAIL_CARD
-                else UiMessage.GENERIC_ERROR
-            }
-        }
+        cashAware(
+            onResult = { result ->
+                result.onFailure {
+                    _message.value = if (method == JailReleaseMethod.USED_CARD) UiMessage.NO_JAIL_CARD
+                    else UiMessage.GENERIC_ERROR
+                }
+            },
+            action = { allow -> repository.releaseFromJail(gameId, playerId, method, allowNegative = allow) }
+        )
     }
 
     fun changeJailCards(playerId: Long, delta: Int) {
@@ -342,15 +388,20 @@ class GameViewModel(
             _message.value = UiMessage.AMOUNT_REQUIRED
             return
         }
-        viewModelScope.launch {
-            repository.contributeToPot(gameId, playerId, amount).fold(
-                onSuccess = { onSuccess() },
-                onFailure = {
-                    _message.value = if (state.value?.game?.freeParkingEnabled == false)
-                        UiMessage.POT_DISABLED else UiMessage.GENERIC_ERROR
-                }
-            )
-        }
+        cashAware(
+            onResult = { result ->
+                result.fold(
+                    onSuccess = { onSuccess() },
+                    onFailure = {
+                        _message.value = if (state.value?.game?.freeParkingEnabled == false)
+                            UiMessage.POT_DISABLED else UiMessage.GENERIC_ERROR
+                    }
+                )
+            },
+            action = { allow ->
+                repository.contributeToPot(gameId, playerId, amount, allowNegative = allow)
+            }
+        )
     }
 
     fun payoutPot(playerId: Long) {

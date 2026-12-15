@@ -3,6 +3,7 @@ package com.monopolytracker.ui.games
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.monopolytracker.AppContainer
+import com.monopolytracker.data.repository.ImportReport
 import com.monopolytracker.domain.model.BoardConfig
 import com.monopolytracker.domain.model.Game
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,10 +33,10 @@ class GameListViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun importGame(json: String, onDone: (Long?) -> Unit) {
+    fun importGame(json: String, onDone: (ImportReport?) -> Unit) {
         viewModelScope.launch {
             container.gameRepository.importGame(json).fold(
-                onSuccess = { gameId -> onDone(gameId) },
+                onSuccess = { report -> onDone(report) },
                 onFailure = { onDone(null) }
             )
         }

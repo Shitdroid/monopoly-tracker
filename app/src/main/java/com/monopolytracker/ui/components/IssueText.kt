@@ -3,6 +3,8 @@ package com.monopolytracker.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.monopolytracker.R
+import com.monopolytracker.data.repository.ImportIssue
+import com.monopolytracker.data.repository.ImportIssueCode
 import com.monopolytracker.domain.model.BoardConfig
 import com.monopolytracker.domain.rules.ValidationCode
 import com.monopolytracker.domain.rules.ValidationIssue
@@ -30,4 +32,24 @@ fun ValidationIssue.text(board: BoardConfig?, players: List<String> = emptyList(
         ValidationCode.NO_PLAYERS -> stringResource(R.string.issue_no_players)
         ValidationCode.DUPLICATE_TOKEN -> stringResource(R.string.issue_duplicate_token, playerName)
     }
+}
+
+@Composable
+fun ImportIssue.text(): String = when (code) {
+    ImportIssueCode.DUPLICATE_SEAT -> stringResource(R.string.import_issue_duplicate_seat, detail)
+    ImportIssueCode.INVALID_PLAYER -> stringResource(R.string.import_issue_invalid_player)
+    ImportIssueCode.INVALID_POSITION -> stringResource(R.string.import_issue_invalid_position, detail)
+    ImportIssueCode.UNKNOWN_SPACE -> stringResource(R.string.import_issue_unknown_space, detail.ifBlank { "—" })
+    ImportIssueCode.DUPLICATE_PROPERTY -> stringResource(R.string.import_issue_duplicate_property, detail)
+    ImportIssueCode.UNKNOWN_OWNER -> stringResource(R.string.import_issue_unknown_owner, detail)
+    ImportIssueCode.INVALID_BUILDINGS -> stringResource(R.string.import_issue_invalid_buildings, detail)
+    ImportIssueCode.BUILDINGS_NOT_ALLOWED -> stringResource(R.string.import_issue_buildings_not_allowed, detail)
+    ImportIssueCode.BUILDINGS_WITHOUT_MONOPOLY -> stringResource(R.string.import_issue_buildings_without_monopoly, detail)
+    ImportIssueCode.MORTGAGED_WITH_BUILDINGS -> stringResource(R.string.import_issue_mortgaged_with_buildings, detail)
+    ImportIssueCode.MORTGAGED_WITHOUT_OWNER -> stringResource(R.string.import_issue_mortgaged_without_owner, detail)
+    ImportIssueCode.BUILDINGS_WITHOUT_OWNER -> stringResource(R.string.import_issue_buildings_without_owner, detail)
+    ImportIssueCode.INVALID_DEBT -> stringResource(R.string.import_issue_invalid_debt)
+    ImportIssueCode.INVALID_TRANSACTION -> stringResource(R.string.import_issue_invalid_transaction, detail.ifBlank { "—" })
+    ImportIssueCode.INVALID_EVENT -> stringResource(R.string.import_issue_invalid_event, detail.ifBlank { "—" })
+    ImportIssueCode.INVALID_GAME_FIELD -> stringResource(R.string.import_issue_invalid_game_field)
 }

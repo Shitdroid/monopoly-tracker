@@ -56,8 +56,10 @@ import com.monopolytracker.domain.rules.StateValidator
 import com.monopolytracker.ui.components.EmptyState
 import com.monopolytracker.ui.components.GroupSwatch
 import com.monopolytracker.ui.components.InfoRow
+import com.monopolytracker.ui.components.NegativeCashDialog
 import com.monopolytracker.ui.components.SectionCard
 import com.monopolytracker.ui.components.text
+import com.monopolytracker.ui.components.rememberHaptic
 import com.monopolytracker.ui.components.rememberMoneyFormatter
 import com.monopolytracker.ui.game.GameViewModel
 import com.monopolytracker.ui.game.RentSummary
@@ -77,7 +79,9 @@ fun PropertyEditorScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val negativePrompt by viewModel.negativePrompt.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = rememberHaptic()
 
     val messageText = message?.text()
     LaunchedEffect(message) {
@@ -324,6 +328,7 @@ fun PropertyEditorScreen(
             item {
                 Button(
                     onClick = {
+                        haptic()
                         viewModel.applyProperty(
                             PropertyChange(
                                 spaceId = spaceId,
@@ -357,6 +362,15 @@ fun PropertyEditorScreen(
                 }
             }
         }
+    }
+
+    negativePrompt?.let { prompt ->
+        NegativeCashDialog(
+            state = gameState,
+            prompt = prompt,
+            onConfirm = viewModel::confirmNegativePrompt,
+            onDismiss = viewModel::dismissNegativePrompt
+        )
     }
 }
 

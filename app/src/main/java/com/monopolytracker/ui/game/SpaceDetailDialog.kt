@@ -43,6 +43,7 @@ fun SpaceDetailDialog(
     onBuy: (Long) -> Unit,
     onAuction: () -> Unit,
     onCollectRent: () -> Unit,
+    onGroupHouses: () -> Unit,
     onEdit: () -> Unit
 ) {
     val space = state.board.space(spaceId) ?: return
@@ -196,6 +197,11 @@ fun SpaceDetailDialog(
                     if (owner != null && current != null && owner.id != current.id) {
                         TextButton(onClick = onCollectRent) {
                             Text(stringResource(R.string.collect_rent))
+                        }
+                    }
+                    if (space.type.isBuildingEligible && space.groupId != null) {
+                        TextButton(onClick = onGroupHouses) {
+                            Text(stringResource(R.string.group_build_button))
                         }
                     }
                     TextButton(onClick = onEdit) {

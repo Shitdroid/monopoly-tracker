@@ -43,6 +43,7 @@ import com.monopolytracker.domain.rules.RentCalculator
 import com.monopolytracker.domain.rules.RentCalculation
 import com.monopolytracker.ui.components.AmountKeypad
 import com.monopolytracker.ui.components.SpaceList
+import com.monopolytracker.ui.components.rememberHaptic
 import com.monopolytracker.ui.components.rememberMoneyFormatter
 
 @Composable
@@ -59,6 +60,7 @@ fun MoveDialog(
     var destination by remember { mutableStateOf<BoardSpace?>(null) }
     var diceText by remember { mutableStateOf("") }
     val money = rememberMoneyFormatter(state.board, state.game.digitStyle)
+    val haptic = rememberHaptic()
 
     fun autoDestination(player: Player?, dice: Int) {
         if (player == null || dice <= 0 || state.board.spaces.isEmpty()) return
@@ -135,6 +137,7 @@ fun MoveDialog(
                     val target = destination
                     val payer = playerId
                     if (target != null && payer != null) {
+                        haptic()
                         onConfirm(payer, target.index, diceText.toIntOrNull())
                     }
                 },
@@ -165,6 +168,7 @@ fun RentDialog(
     }
     var diceText by remember { mutableStateOf("") }
     val money = rememberMoneyFormatter(state.board, state.game.digitStyle)
+    val haptic = rememberHaptic()
     val space = spaceId?.let { state.board.space(it) }
     val calculation = if (space != null) {
         RentCalculator.calculateForState(state, space.id, diceText.toIntOrNull())
@@ -241,7 +245,7 @@ fun RentDialog(
                                 color = MaterialTheme.colorScheme.error
                             )
                             OutlinedButton(
-                                onClick = { onAddDebt(space.id, payerId!!, creditor.id, calc.amount) }
+                                onClick = { onAddDebt(space.id, payer.id, creditor.id, calc.amount) }
                             ) {
                                 Text(stringResource(R.string.move_to_debt))
                             }
@@ -257,6 +261,7 @@ fun RentDialog(
                     val target = space
                     val payer = payerId
                     if (target != null && payer != null && calc != null) {
+                        haptic()
                         onRecord(target.id, payer, diceText.toIntOrNull())
                     }
                 },
@@ -454,6 +459,7 @@ fun PotContributeDialog(
 ) {
     var playerId by remember { mutableStateOf(state.activePlayers.firstOrNull()?.id) }
     var amountText by remember { mutableStateOf("") }
+    val haptic = rememberHaptic()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_to_pot)) },
@@ -483,6 +489,7 @@ fun PotContributeDialog(
                 onClick = {
                     val amount = MoneyFormat.parseAmount(amountText)
                     if (payer != null && amount != null && amount > 0) {
+                        haptic()
                         onConfirm(payer, amount)
                     }
                 },
@@ -506,6 +513,7 @@ fun LendMoneyDialog(
     var lenderId by remember { mutableStateOf(state.activePlayers.firstOrNull()?.id) }
     var borrowerId by remember { mutableStateOf(state.activePlayers.getOrNull(1)?.id) }
     var amountText by remember { mutableStateOf("") }
+    val haptic = rememberHaptic()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lend_money)) },
@@ -548,6 +556,7 @@ fun LendMoneyDialog(
                 onClick = {
                     val amount = MoneyFormat.parseAmount(amountText)
                     if (lender != null && borrower != null && amount != null && amount > 0) {
+                        haptic()
                         onConfirm(lender, borrower, amount)
                     }
                 },
@@ -576,6 +585,7 @@ fun LastMovePrompt(
     val space = state.board.space(lastMove.spaceId) ?: return
     val owner = state.ownerOf(space.id)
     val player = state.player(lastMove.playerId)
+    val haptic = rememberHaptic()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(state.board.spaceName(space)) },
@@ -609,24 +619,24 @@ fun LastMovePrompt(
         },
         confirmButton = {
             when {
-                space.type == SpaceType.TAX -> TextButton(onClick = onRecordTax) {
+                space.type == SpaceType.TAX -> TextButton(onClick = { haptic(); onRecordTax() }) {
                     Text(stringResource(R.string.record_tax))
                 }
 
                 space.type.isPurchasable && owner != null && owner.id != player?.id -> Row {
-                    TextButton(onClick = onCollectRent) {
+                    TextButton(onClick = { haptic(); onCollectRent() }) {
                         Text(stringResource(R.string.collect_rent))
                     }
-                    TextButton(onClick = onEditProperty) {
+                    TextButton(onClick = { haptic(); onEditProperty() }) {
                         Text(stringResource(R.string.action_edit))
                     }
                 }
 
                 space.type.isPurchasable && owner == null && player != null -> Row {
-                    TextButton(onClick = onBuy) {
+                    TextButton(onClick = { haptic(); onBuy() }) {
                         Text(stringResource(R.string.action_buy))
                     }
-                    TextButton(onClick = onEditProperty) {
+                    TextButton(onClick = { haptic(); onEditProperty() }) {
                         Text(stringResource(R.string.action_edit))
                     }
                 }

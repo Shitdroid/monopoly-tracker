@@ -309,4 +309,56 @@
     <string name="bankruptcy_to_creditor">সম্পত্তি বন্ধক অবস্থাসহ পাওনাদারের কাছে যাবে।</string>
     <string name="bankruptcy_confirm">নিষ্পত্তি করুন</string>
     <string name="message_trade_failed">বিনিময় সম্ভব নয়। নগদ, ঘর ও মালিকানা দেখুন।</string>
+
+    <!-- Group houses -->
+    <string name="group_build_button">ঘর</string>
+    <string name="group_build_title">রঙের দলের ঘর</string>
+    <string name="group_build_empty">ঘর বানানো যায় এমন কোনো রঙের দল নেই।</string>
+    <string name="group_build_not_owned">পুরো রঙের দল একজন খেলোয়াড়ের হতে হবে।</string>
+    <string name="group_build_mortgaged">এই দলের একটি সম্পত্তি বন্ধকী। আগে বন্ধক ছাড়ান।</string>
+    <string name="group_build_full">এই দলের সব সম্পত্তিতে হোটেল আছে।</string>
+    <string name="group_build_none">এই দলে বিক্রি করার মতো ঘর নেই।</string>
+    <string name="group_build_failed_hint">এখন ঘর বদলানো যাচ্ছে না।</string>
+    <string name="group_buy">ঘর কেনা</string>
+    <string name="group_sell">ঘর বিক্রি</string>
+    <string name="group_buy_confirm">%1$dটি কিনুন</string>
+    <string name="group_sell_confirm">%1$dটি বিক্রি করুন</string>
+    <string name="group_buy_total">খরচ: %1$s</string>
+    <string name="group_sell_total">ফেরত পাবেন: %1$s</string>
+    <string name="group_no_building">কোনো ঘর নেই</string>
+    <string name="board_group_hint">রঙের দলের ঘর কেনা বা বিক্রি করতে সম্পত্তিতে চেপে ধরে রাখুন।</string>
+    <string name="message_group_build_failed">ঘর বদলায়নি। দল, বন্ধক ও সংখ্যা দেখুন।</string>
+
+    <!-- Negative cash -->
+    <string name="negative_cash_title">নগদ শূন্যের নিচে যাবে</string>
+    <string name="negative_cash_body">%1$s-এর কাছে %2$s আছে। এই پردান %3$s। নগদ হবে %4$s।</string>
+    <string name="negative_cash_confirm">তবুও চালিয়ে যান</string>
+    <string name="negative_cash_hint">নগদ %1$s ঋণাত্মক হয়ে যাবে।</string>
+
+    <!-- Summary share -->
+    <string name="share_summary">সারসংক্ষেপ শেয়ার করুন</string>
+    <string name="share_chooser_title">খেলার সারসংক্ষেপ শেয়ার করুন</string>
+
+    <!-- Import report -->
+    <string name="import_report_title">পরিবর্তনসহ খেলা আমদানি হয়েছে</string>
+    <string name="import_report_body">%1$dটি এন্ট্রি ঠিক করা বা বাদ দেওয়া হয়েছে:</string>
+    <string name="import_report_open">খেলা খুলুন</string>
+    <string name="import_report_close">বন্ধ করুন</string>
+    <string name="import_issues_more">আরও %1$dটি</string>
+    <string name="import_issue_duplicate_seat">একই আসন %1$s-এর একটি খেলোয়াড়কে বাদ দেওয়া হয়েছে।</string>
+    <string name="import_issue_invalid_player">পড়া যায়নি এমন একটি খেলোয়াড় এন্ট্রি বাদ দেওয়া হয়েছে।</string>
+    <string name="import_issue_invalid_position">সংরক্ষিত অবস্থান নেই, তাই %1$s-কে GO-তে নেওয়া হয়েছে।</string>
+    <string name="import_issue_unknown_space">অজানা স্থান %1$s-এর সম্পত্তি বাদ দেওয়া হয়েছে।</string>
+    <string name="import_issue_duplicate_property">%1$s-এর শুধু প্রথম এন্ট্রি রাখা হয়েছে।</string>
+    <string name="import_issue_unknown_owner">%1$s-এর অজানা মালিক সরানো হয়েছে।</string>
+    <string name="import_issue_invalid_buildings">%1$s-এর ঘরের সংখ্যা ঠিক করা হয়েছে।</string>
+    <string name="import_issue_buildings_not_allowed">%1$s-এ ঘর থাকতে পারে না, তাই ঘর সরানো হয়েছে।</string>
+    <string name="import_issue_buildings_without_monopoly">%1$s-এর রঙের দল সম্পূর্ণ নয়, তাই ঘর সরানো হয়েছে।</string>
+    <string name="import_issue_mortgaged_with_buildings">বন্ধকী সম্পত্তি %1$s থেকে ঘর সরানো হয়েছে।</string>
+    <string name="import_issue_mortgaged_without_owner">%1$s-এর মালিক নেই, তাই বন্ধক সরানো হয়েছে।</string>
+    <string name="import_issue_buildings_without_owner">%1$s-এর মালিক নেই, তাই ঘর সরানো হয়েছে।</string>
+    <string name="import_issue_invalid_debt">ভুল খেলোয়াড়, অঙ্ক বা পাওনাদার দিয়ে একটি ঋণ বাদ দেওয়া হয়েছে।</string>
+    <string name="import_issue_invalid_transaction">একটি লেনদেন এন্ট্রি ঠিক বা বাদ দেওয়া হয়েছে (%1$s)।</string>
+    <string name="import_issue_invalid_event">একটি খেলার ঘটনা এন্ট্রি ঠিক বা বাদ দেওয়া হয়েছে (%1$s)।</string>
+    <string name="import_issue_invalid_game_field">খেলার একটি ভুল তথ্য ঠিক করা হয়েছে।</string>
 </resources>

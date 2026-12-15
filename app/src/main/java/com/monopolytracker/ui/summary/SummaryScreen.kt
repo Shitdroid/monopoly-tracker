@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import android.content.Intent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,6 +87,22 @@ fun SummaryScreen(
     val buildings = gameState.properties.values.count { it.hasBuildings }
     val mortgaged = gameState.properties.values.count { it.mortgaged }
     val owned = gameState.properties.values.count { it.ownerId != null }
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.share_chooser_title)
+    val shareLines = buildList {
+        add(gameState.game.name + " · " + stringResource(R.string.turn_number, gameState.game.turnNumber))
+        add(stringResource(R.string.summary_owned) + ": $owned / ${gameState.board.purchasableSpaces().size}")
+        add(stringResource(R.string.summary_buildings) + ": $buildings")
+        add("")
+        add(stringResource(R.string.final_standings) + ":")
+        standings.forEachIndexed { index, player ->
+            add(
+                "${index + 1}. ${player.name}: " +
+                    money.format(totals[player.id]?.netWorth ?: 0L)
+            )
+        }
+    }
+    val shareText = shareLines.joinToString("\n")
 
     Scaffold(
         topBar = {
@@ -94,6 +113,21 @@ fun SummaryScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back)
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, gameState.game.name)
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(intent, shareTitle))
+                    }) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = stringResource(R.string.share_summary)
                         )
                     }
                 }

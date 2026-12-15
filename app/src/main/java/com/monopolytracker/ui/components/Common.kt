@@ -24,6 +24,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +43,15 @@ import com.monopolytracker.domain.model.TokenColor
 import com.monopolytracker.domain.rules.MoneyFormat
 
 fun TokenColor.color(): Color = Color(android.graphics.Color.parseColor(hex))
+
+/** A short haptic tap for key action buttons. */
+@Composable
+fun rememberHaptic(): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return remember(haptics) {
+        { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+    }
+}
 
 @Composable
 fun PlayerName(

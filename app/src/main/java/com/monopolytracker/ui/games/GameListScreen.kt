@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,9 +57,11 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.text.intl.Locale
 import com.monopolytracker.AppContainer
 import com.monopolytracker.R
+import com.monopolytracker.data.repository.ImportReport
 import com.monopolytracker.domain.model.GameStatus
 import com.monopolytracker.ui.components.ConfirmDialog
 import com.monopolytracker.ui.components.EmptyState
+import com.monopolytracker.ui.components.text
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -74,6 +79,7 @@ fun GameListScreen(
     val games by viewModel.games.collectAsStateWithLifecycle()
     var languageMenuOpen by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<GameCard?>(null) }
+    var importReport by remember { mutableStateOf<ImportReport?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -94,13 +100,15 @@ fun GameListScreen(
                 snackbarHostState.showSnackbar(context.getString(R.string.import_failed))
                 return@launch
             }
-            viewModel.importGame(json) { gameId ->
-                if (gameId == null) {
+            viewModel.importGame(json) { report ->
+                if (report == null) {
                     scope.launch {
                         snackbarHostState.showSnackbar(context.getString(R.string.import_failed))
                     }
+                } else if (report.issues.isEmpty()) {
+                    onOpenGame(report.gameId)
                 } else {
-                    onOpenGame(gameId)
+                    importReport = report
                 }
             }
         }
@@ -195,6 +203,47 @@ fun GameListScreen(
                 }
             }
         }
+    }
+
+    importReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = { importReport = null },
+            title = { Text(stringResource(R.string.import_report_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.import_report_body, report.issues.size))
+                    Spacer(Modifier.height(6.dp))
+                    report.issues.take(20).forEach { issue ->
+                        Text(
+                            "• " + issue.text(),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
+                    if (report.issues.size > 20) {
+                        Text(
+                            stringResource(R.string.import_issues_more, report.issues.size - 20),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val gameId = report.gameId
+                    importReport = null
+                    onOpenGame(gameId)
+                }) {
+                    Text(stringResource(R.string.import_report_open))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { importReport = null }) {
+                    Text(stringResource(R.string.import_report_close))
+                }
+            }
+        )
     }
 
     val target = deleteTarget

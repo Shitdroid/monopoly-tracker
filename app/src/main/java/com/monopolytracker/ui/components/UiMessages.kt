@@ -20,7 +20,8 @@ enum class UiMessage {
     RENT_RECORDED,
     RENT_BLOCKED_MORTGAGED,
     RENT_BLOCKED_UNOWNED,
-    RENT_NEEDS_DICE
+    RENT_NEEDS_DICE,
+    GROUP_BUILD_FAILED
 }
 
 @Composable
@@ -42,5 +43,6 @@ fun UiMessage.text(): String = stringResource(
         UiMessage.RENT_BLOCKED_MORTGAGED -> R.string.message_rent_mortgaged
         UiMessage.RENT_BLOCKED_UNOWNED -> R.string.message_rent_unowned
         UiMessage.RENT_NEEDS_DICE -> R.string.message_rent_needs_dice
+        UiMessage.GROUP_BUILD_FAILED -> R.string.message_group_build_failed
     }
 )

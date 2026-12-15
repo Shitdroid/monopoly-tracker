@@ -22,9 +22,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +51,11 @@ import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.SpaceType
 import com.monopolytracker.ui.components.EmptyState
 import com.monopolytracker.ui.components.GroupSwatch
+import com.monopolytracker.ui.components.NegativeCashDialog
 import com.monopolytracker.ui.components.PlayerDot
 import com.monopolytracker.ui.components.SearchField
+import com.monopolytracker.ui.components.text
+import com.monopolytracker.ui.game.BuildGroupDialog
 import com.monopolytracker.ui.game.GameViewModel
 import com.monopolytracker.ui.game.labelRes
 
@@ -67,9 +74,21 @@ fun PropertiesScreen(
         factory = viewModelFactory { initializer { GameViewModel(container, gameId) } }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val negativePrompt by viewModel.negativePrompt.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(PropertyFilter.ALL) }
     var ownerFilter by remember { mutableLongStateOf(-1L) }
+    var buildGroupId by remember { mutableStateOf<String?>(null) }
+
+    val messageText = message?.text()
+    LaunchedEffect(message) {
+        if (message != null && messageText != null) {
+            snackbarHostState.showSnackbar(messageText)
+            viewModel.dismissMessage()
+        }
+    }
 
     val gameState = state
     Scaffold(
@@ -85,7 +104,8 @@ fun PropertiesScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         if (gameState == null) {
             EmptyState(stringResource(R.string.loading), Modifier.padding(innerPadding))
@@ -173,8 +193,14 @@ fun PropertiesScreen(
                             Text(
                                 board.groupName(group),
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
                             )
+                            if (spaces.any { it.type == SpaceType.PROPERTY }) {
+                                TextButton(onClick = { buildGroupId = group.id }) {
+                                    Text(stringResource(R.string.group_build_button))
+                                }
+                            }
                         }
                     }
                     item(key = "members-${group.id}") {
@@ -223,6 +249,28 @@ fun PropertiesScreen(
             if (board.purchasableSpaces().none { matches(it) }) {
                 item { EmptyState(stringResource(R.string.no_properties_match)) }
             }
+        }
+    }
+
+    if (gameState != null) {
+        buildGroupId?.let { groupId ->
+            BuildGroupDialog(
+                state = gameState,
+                initialGroupId = groupId,
+                onDismiss = { buildGroupId = null },
+                onConfirm = { id, direction, count, recordMoney ->
+                    buildGroupId = null
+                    viewModel.buildGroup(id, direction, count, recordMoney)
+                }
+            )
+        }
+        negativePrompt?.let { prompt ->
+            NegativeCashDialog(
+                state = gameState,
+                prompt = prompt,
+                onConfirm = viewModel::confirmNegativePrompt,
+                onDismiss = viewModel::dismissNegativePrompt
+            )
         }
     }
 }

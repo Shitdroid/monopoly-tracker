@@ -34,6 +34,7 @@ import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.Player
 import com.monopolytracker.domain.rules.MoneyFormat
 import com.monopolytracker.ui.components.PlayerDot
+import com.monopolytracker.ui.components.rememberHaptic
 import com.monopolytracker.ui.components.rememberMoneyFormatter
 
 @Composable
@@ -50,6 +51,7 @@ fun TradeDialog(
     var fromCashText by remember { mutableStateOf("") }
     var toCashText by remember { mutableStateOf("") }
     val money = rememberMoneyFormatter(state.board, state.game.digitStyle)
+    val haptic = rememberHaptic()
 
     fun ownedBy(id: Long?): List<Pair<String, String>> =
         state.properties.values
@@ -216,6 +218,7 @@ fun TradeDialog(
                     val from = fromId
                     val to = toId
                     if (from != null && to != null) {
+                        haptic()
                         onConfirm(
                             TradeOffer(
                                 fromPlayerId = from,
@@ -251,6 +254,7 @@ fun AuctionDialog(
     var spaceId by remember { mutableStateOf(initialSpaceId ?: available.firstOrNull()?.id) }
     var winnerId by remember { mutableStateOf(state.activePlayers.firstOrNull()?.id) }
     var amountText by remember { mutableStateOf("") }
+    val haptic = rememberHaptic()
     val space = spaceId?.let { state.board.space(it) }
     val amount = MoneyFormat.parseAmount(amountText) ?: 0L
     val winner = state.player(winnerId)
@@ -309,7 +313,8 @@ fun AuctionDialog(
                     )
                     if (winner != null && amount > winner.cash) {
                         Text(
-                            stringResource(R.string.debt_not_enough_cash, money.format(winner.cash)),
+                            stringResource(R.string.negative_cash_hint, money.format(amount - winner.cash)) + " " +
+                                stringResource(R.string.debt_not_enough_cash, money.format(winner.cash)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -321,10 +326,12 @@ fun AuctionDialog(
             TextButton(
                 onClick = {
                     val id = spaceId
-                    if (id != null) onSettle(id, winnerId, amount)
+                    if (id != null) {
+                        haptic()
+                        onSettle(id, winnerId, amount)
+                    }
                 },
-                enabled = spaceId != null && winnerId != null && amount > 0 &&
-                    (winner == null || amount <= winner.cash)
+                enabled = spaceId != null && winnerId != null && amount > 0
             ) {
                 Text(stringResource(R.string.auction_sold))
             }
@@ -350,6 +357,7 @@ fun BankruptcyDialog(
     var creditorId by remember { mutableStateOf<Long?>(null) }
     val owned = state.properties.values.count { it.ownerId == player.id }
     val money = rememberMoneyFormatter(state.board, state.game.digitStyle)
+    val haptic = rememberHaptic()
     val others = state.activePlayers.filter { it.id != player.id }
 
     AlertDialog(
@@ -394,7 +402,7 @@ fun BankruptcyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(creditorId) }) {
+            TextButton(onClick = { haptic(); onConfirm(creditorId) }) {
                 Text(stringResource(R.string.bankruptcy_confirm))
             }
         },

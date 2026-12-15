@@ -42,7 +42,9 @@ import com.monopolytracker.domain.model.TransactionType
 import com.monopolytracker.domain.rules.MoneyFormat
 import com.monopolytracker.ui.components.AmountKeypad
 import com.monopolytracker.ui.components.EmptyState
+import com.monopolytracker.ui.components.NegativeCashDialog
 import com.monopolytracker.ui.components.SectionCard
+import com.monopolytracker.ui.components.rememberHaptic
 import com.monopolytracker.ui.components.rememberMoneyFormatter
 import com.monopolytracker.ui.components.text
 import com.monopolytracker.ui.game.GameViewModel
@@ -62,7 +64,9 @@ fun TransferScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val negativePrompt by viewModel.negativePrompt.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = rememberHaptic()
 
     val messageText = message?.text()
     LaunchedEffect(message) {
@@ -168,6 +172,7 @@ fun TransferScreen(
             item {
                 Button(
                     onClick = {
+                        haptic()
                         viewModel.transfer(type, fromId, toId, amount) {
                             amountText = ""
                         }
@@ -179,6 +184,15 @@ fun TransferScreen(
                 }
             }
         }
+    }
+
+    negativePrompt?.let { prompt ->
+        NegativeCashDialog(
+            state = gameState,
+            prompt = prompt,
+            onConfirm = viewModel::confirmNegativePrompt,
+            onDismiss = viewModel::dismissNegativePrompt
+        )
     }
 }
 

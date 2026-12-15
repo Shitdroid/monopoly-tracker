@@ -30,11 +30,35 @@ internal data class ArchiveProperty(
 )
 
 internal data class ArchiveDebt(
-    val creditorSeat: Int,
-    val debtorSeat: Int,
+    val creditorSeat: Int?,
+    val debtorSeat: Int?,
     val amount: Long,
     val createdAt: Long
 )
+
+/** One thing the import changed or dropped. [detail] is a space name, player name or field name. */
+enum class ImportIssueCode {
+    DUPLICATE_SEAT,
+    INVALID_PLAYER,
+    INVALID_POSITION,
+    UNKNOWN_SPACE,
+    DUPLICATE_PROPERTY,
+    UNKNOWN_OWNER,
+    INVALID_BUILDINGS,
+    BUILDINGS_NOT_ALLOWED,
+    BUILDINGS_WITHOUT_MONOPOLY,
+    MORTGAGED_WITH_BUILDINGS,
+    MORTGAGED_WITHOUT_OWNER,
+    BUILDINGS_WITHOUT_OWNER,
+    INVALID_DEBT,
+    INVALID_TRANSACTION,
+    INVALID_EVENT,
+    INVALID_GAME_FIELD
+}
+
+data class ImportIssue(val code: ImportIssueCode, val detail: String = "")
+
+data class ImportReport(val gameId: Long, val issues: List<ImportIssue>)
 
 internal data class ArchiveTransaction(
     val groupId: String,
@@ -192,45 +216,59 @@ internal object GameArchiveCodec {
         }.toString(2)
     }
 
-    fun decode(json: String): GameArchive {
+    /**
+     * Reads a game file. Entries that cannot be parsed are added to [issues] and skipped,
+     * so one bad entry does not stop the whole import.
+     */
+    fun decode(json: String, issues: MutableList<ImportIssue> = mutableListOf()): GameArchive {
         val root = runCatching { JSONObject(json) }.getOrElse {
             throw IllegalArgumentException("The file is not valid JSON")
         }
         require(root.optString("format") == FORMAT) { "This file is not a Monopoly Tracker game" }
+        val version = root.optInt("version", 1)
+        require(version <= VERSION) { "This game file needs a newer app version" }
 
         val playersJson = root.optJSONArray("players") ?: JSONArray()
-        require(playersJson.length() > 0) { "The file has no players" }
-        val players = (0 until playersJson.length()).map { index ->
-            val item = playersJson.getJSONObject(index)
-            ArchivePlayer(
-                seatIndex = item.getInt("seatIndex"),
-                name = item.getString("name"),
-                tokenColor = item.getString("tokenColor"),
-                cash = item.getLong("cash"),
-                position = item.optInt("position", 0),
-                inJail = item.optBoolean("inJail", false),
-                jailTurns = item.optInt("jailTurns", 0),
-                jailCards = item.optInt("jailCards", 0),
-                bankrupt = item.optBoolean("bankrupt", false)
-            )
+        val players = (0 until playersJson.length()).mapNotNull { index ->
+            runCatching {
+                val item = playersJson.getJSONObject(index)
+                val seat = item.optInt("seatIndex", -1)
+                require(seat >= 0) { "Missing seat" }
+                ArchivePlayer(
+                    seatIndex = seat,
+                    name = item.optString("name", "Player ${seat + 1}"),
+                    tokenColor = item.optString("tokenColor", "RED"),
+                    cash = item.optLong("cash", 0),
+                    position = item.optInt("position", 0),
+                    inJail = item.optBoolean("inJail", false),
+                    jailTurns = item.optInt("jailTurns", 0),
+                    jailCards = item.optInt("jailCards", 0),
+                    bankrupt = item.optBoolean("bankrupt", false)
+                )
+            }.onFailure {
+                issues += ImportIssue(ImportIssueCode.INVALID_PLAYER)
+            }.getOrNull()
         }.sortedBy { it.seatIndex }
-        require(players.distinctBy { it.seatIndex }.size == players.size) { "The file has duplicate seats" }
+        require(players.isNotEmpty()) { "The file has no players" }
 
-        val properties = root.optJSONArray("properties").optionalObjects().map { item ->
+        val properties = root.optJSONArray("properties").optionalObjects().mapNotNull { item ->
+            val spaceId = item.optString("spaceId").takeIf { it.isNotBlank() }
+            if (spaceId == null) {
+                issues += ImportIssue(ImportIssueCode.UNKNOWN_SPACE, "")
+                return@mapNotNull null
+            }
             ArchiveProperty(
-                spaceId = item.getString("spaceId"),
+                spaceId = spaceId,
                 ownerSeat = item.optSeat("ownerSeat"),
                 mortgaged = item.optBoolean("mortgaged", false),
                 houses = item.optInt("houses", 0),
                 hotel = item.optBoolean("hotel", false)
             )
         }
-        val debts = root.optJSONArray("debts").optionalObjects().mapNotNull { item ->
-            val creditor = item.optSeat("creditorSeat") ?: return@mapNotNull null
-            val debtor = item.optSeat("debtorSeat") ?: return@mapNotNull null
+        val debts = root.optJSONArray("debts").optionalObjects().map { item ->
             ArchiveDebt(
-                creditorSeat = creditor,
-                debtorSeat = debtor,
+                creditorSeat = item.optSeat("creditorSeat"),
+                debtorSeat = item.optSeat("debtorSeat"),
                 amount = item.optLong("amount", 0),
                 createdAt = item.optLong("createdAt", 0)
             )
@@ -258,9 +296,11 @@ internal object GameArchiveCodec {
             )
         }
 
+        val boardId = root.optString("boardId")
+        require(boardId.isNotBlank()) { "This file is not a Monopoly Tracker game" }
         return GameArchive(
             name = root.optString("name"),
-            boardId = root.getString("boardId"),
+            boardId = boardId,
             boardDataVersion = root.optInt("boardDataVersion", 0),
             status = root.optString("status", "ACTIVE"),
             currentPlayerSeat = root.optSeat("currentPlayerSeat"),

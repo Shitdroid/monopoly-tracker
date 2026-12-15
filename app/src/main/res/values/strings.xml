@@ -309,4 +309,56 @@
     <string name="bankruptcy_to_creditor">Properties go to the creditor with their mortgage state.</string>
     <string name="bankruptcy_confirm">Settle</string>
     <string name="message_trade_failed">The trade is not allowed. Check cash, buildings and ownership.</string>
+
+    <!-- Group houses -->
+    <string name="group_build_button">Houses</string>
+    <string name="group_build_title">Colour group houses</string>
+    <string name="group_build_empty">No colour group has building locations.</string>
+    <string name="group_build_not_owned">One player must own the whole colour group.</string>
+    <string name="group_build_mortgaged">A location in this group is mortgaged. Clear the mortgage first.</string>
+    <string name="group_build_full">Every location in this group has a hotel.</string>
+    <string name="group_build_none">No houses to sell in this group.</string>
+    <string name="group_build_failed_hint">The houses cannot be changed right now.</string>
+    <string name="group_buy">Buy houses</string>
+    <string name="group_sell">Sell houses</string>
+    <string name="group_buy_confirm">Buy %1$d</string>
+    <string name="group_sell_confirm">Sell %1$d</string>
+    <string name="group_buy_total">Cost: %1$s</string>
+    <string name="group_sell_total">You get back: %1$s</string>
+    <string name="group_no_building">No building</string>
+    <string name="board_group_hint">Long press a location to buy or sell houses for its colour group.</string>
+    <string name="message_group_build_failed">The houses were not changed. Check the group, the mortgage state and the count.</string>
+
+    <!-- Negative cash -->
+    <string name="negative_cash_title">Cash goes below zero</string>
+    <string name="negative_cash_body">%1$s has %2$s. This payment is %3$s. Cash will be %4$s.</string>
+    <string name="negative_cash_confirm">Continue anyway</string>
+    <string name="negative_cash_hint">Cash will go below zero by %1$s.</string>
+
+    <!-- Summary share -->
+    <string name="share_summary">Share summary</string>
+    <string name="share_chooser_title">Share game summary</string>
+
+    <!-- Import report -->
+    <string name="import_report_title">Game imported with changes</string>
+    <string name="import_report_body">%1$d entries were repaired or dropped:</string>
+    <string name="import_report_open">Open game</string>
+    <string name="import_report_close">Close</string>
+    <string name="import_issues_more">and %1$d more</string>
+    <string name="import_issue_duplicate_seat">Dropped a player with the duplicate seat %1$s.</string>
+    <string name="import_issue_invalid_player">Dropped a player entry that could not be read.</string>
+    <string name="import_issue_invalid_position">Moved %1$s to GO because the saved position does not exist.</string>
+    <string name="import_issue_unknown_space">Dropped a property for the unknown space %1$s.</string>
+    <string name="import_issue_duplicate_property">Kept only the first entry for %1$s.</string>
+    <string name="import_issue_unknown_owner">Removed the unknown owner of %1$s.</string>
+    <string name="import_issue_invalid_buildings">Fixed the house count of %1$s.</string>
+    <string name="import_issue_buildings_not_allowed">Removed buildings from %1$s, which cannot have buildings.</string>
+    <string name="import_issue_buildings_without_monopoly">Removed buildings from %1$s because its colour group is not complete.</string>
+    <string name="import_issue_mortgaged_with_buildings">Removed buildings from the mortgaged property %1$s.</string>
+    <string name="import_issue_mortgaged_without_owner">Removed the mortgage from %1$s because it has no owner.</string>
+    <string name="import_issue_buildings_without_owner">Removed buildings from %1$s because it has no owner.</string>
+    <string name="import_issue_invalid_debt">Dropped a debt with a bad player, amount or creditor.</string>
+    <string name="import_issue_invalid_transaction">Fixed or dropped a payment entry (%1$s).</string>
+    <string name="import_issue_invalid_event">Fixed or dropped a game event entry (%1$s).</string>
+    <string name="import_issue_invalid_game_field">Reset an invalid game field.</string>
 </resources>

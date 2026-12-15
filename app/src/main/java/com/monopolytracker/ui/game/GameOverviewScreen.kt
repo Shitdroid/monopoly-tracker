@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +46,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.monopolytracker.domain.rules.AssetCalculator
 import com.monopolytracker.domain.rules.StateValidator
 import com.monopolytracker.ui.components.BoardOverview
 import com.monopolytracker.ui.components.ConfirmDialog
+import com.monopolytracker.ui.components.NegativeCashDialog
 import com.monopolytracker.ui.components.PlayerCard
 import com.monopolytracker.ui.components.PlayerName
 import com.monopolytracker.ui.components.SectionCard
@@ -94,12 +99,20 @@ fun GameOverviewScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val lastMove by viewModel.lastMove.collectAsStateWithLifecycle()
-    val rentDebtPrompt by viewModel.rentDebtPrompt.collectAsStateWithLifecycle()
     val turnMessage by viewModel.turnMessage.collectAsStateWithLifecycle()
+    val negativePrompt by viewModel.negativePrompt.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     var pendingExport by remember { mutableStateOf<String?>(null) }
+
+    // Keep the screen awake while the game screen is open.
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -132,6 +145,7 @@ fun GameOverviewScreen(
     var bankruptcyPlayerId by remember { mutableStateOf<Long?>(null) }
     var playerDialogId by remember { mutableStateOf<Long?>(null) }
     var spaceDialogId by remember { mutableStateOf<String?>(null) }
+    var buildGroupId by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -341,7 +355,10 @@ fun GameOverviewScreen(
                                 }
                             }
                             Button(
-                                onClick = viewModel::endTurn,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.endTurn()
+                                },
                                 enabled = gameState.game.status != GameStatus.COMPLETED
                             ) {
                                 Text(stringResource(R.string.end_turn))
@@ -525,11 +542,22 @@ fun GameOverviewScreen(
                     BoardOverview(
                         board = gameState.board,
                         state = gameState,
-                        onSpaceClick = { boardSpace -> spaceDialogId = boardSpace.id }
+                        onSpaceClick = { boardSpace -> spaceDialogId = boardSpace.id },
+                        onSpaceLongClick = { boardSpace ->
+                            if (boardSpace.groupId != null && boardSpace.type.isBuildingEligible) {
+                                spaceDialogId = null
+                                buildGroupId = boardSpace.groupId
+                            }
+                        }
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         stringResource(R.string.board_legend),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        stringResource(R.string.board_group_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -629,35 +657,6 @@ fun GameOverviewScreen(
         )
     }
 
-    rentDebtPrompt?.let { prompt ->
-        val debtor = gameState.player(prompt.payerId)
-        val creditor = gameState.player(prompt.ownerId)
-        AlertDialog(
-            onDismissRequest = viewModel::dismissRentDebtPrompt,
-            title = { Text(stringResource(R.string.move_to_debt)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.debt_prompt_body,
-                        debtor?.name ?: "",
-                        creditor?.name ?: "",
-                        money.format(prompt.amount)
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmRentDebt) {
-                    Text(stringResource(R.string.action_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissRentDebtPrompt) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
-    }
-
     if (potDialogOpen) {
         PotContributeDialog(
             state = gameState,
@@ -747,10 +746,36 @@ fun GameOverviewScreen(
                 rentSpaceId = id
                 rentDialogOpen = true
             },
+            onGroupHouses = {
+                val groupId = gameState.board.space(id)?.groupId
+                spaceDialogId = null
+                if (groupId != null) buildGroupId = groupId
+            },
             onEdit = {
                 spaceDialogId = null
                 onOpenProperty(id)
             }
+        )
+    }
+
+    buildGroupId?.let { groupId ->
+        BuildGroupDialog(
+            state = gameState,
+            initialGroupId = groupId,
+            onDismiss = { buildGroupId = null },
+            onConfirm = { id, direction, count, recordMoney ->
+                buildGroupId = null
+                viewModel.buildGroup(id, direction, count, recordMoney)
+            }
+        )
+    }
+
+    negativePrompt?.let { prompt ->
+        NegativeCashDialog(
+            state = gameState,
+            prompt = prompt,
+            onConfirm = viewModel::confirmNegativePrompt,
+            onDismiss = viewModel::dismissNegativePrompt
         )
     }
 

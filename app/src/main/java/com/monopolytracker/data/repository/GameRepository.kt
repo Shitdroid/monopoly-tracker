@@ -23,6 +23,9 @@ import com.monopolytracker.domain.model.PropertyState
 import com.monopolytracker.domain.model.SpaceType
 import com.monopolytracker.domain.model.TokenColor
 import com.monopolytracker.domain.model.TransactionType
+import com.monopolytracker.domain.rules.BuildDirection
+import com.monopolytracker.domain.rules.GroupBuildCalculator
+import com.monopolytracker.domain.rules.GroupBuildPlan
 import com.monopolytracker.domain.rules.IssueSeverity
 import com.monopolytracker.domain.rules.RentBlockReason
 import com.monopolytracker.domain.rules.RentCalculator
@@ -90,8 +93,22 @@ data class PropertyChange(
     val houses: Int,
     val hotel: Boolean,
     val recordMoney: Boolean,
-    val allowOverride: Boolean
+    val allowOverride: Boolean,
+    val allowNegative: Boolean = false
 )
+
+/**
+ * Thrown when a payment would take a player's cash below zero and the caller did not
+ * allow it. The UI shows a confirmation and repeats the action with `allowNegative = true`.
+ */
+class NegativeCashError(
+    val playerId: Long,
+    val playerName: String,
+    val cash: Long,
+    val payment: Long
+) : IllegalStateException("Cash would go below zero") {
+    val shortfall: Long get() = payment - cash
+}
 
 enum class JailReleaseMethod { PAID_FINE, USED_CARD, ROLLED_DOUBLES, FORCED }
 
@@ -308,12 +325,14 @@ class GameRepository(
         toPlayerId: Long?,
         amount: Long,
         spaceId: String? = null,
-        note: String = ""
+        note: String = "",
+        allowNegative: Boolean = false
     ): Result<Unit> = runCatching {
         require(amount > 0) { "Amount must be greater than zero" }
         require(fromPlayerId != null || toPlayerId != null) { "Transfer needs a player" }
         require(fromPlayerId == null || fromPlayerId != toPlayerId) { "Sender and receiver are the same" }
         database.withTransaction {
+            requireCash(fromPlayerId, amount, allowNegative)
             val groupId = captureUndo(gameId, "transfer")
             moveCash(gameId, groupId, type, fromPlayerId, toPlayerId, amount, spaceId, note)
             addEvent(gameId, groupId, GameEventType.MONEY_MOVED, toPlayerId ?: fromPlayerId, spaceId, type.name)
@@ -325,7 +344,8 @@ class GameRepository(
         gameId: Long,
         spaceId: String,
         payerId: Long,
-        diceTotal: Int? = null
+        diceTotal: Int? = null,
+        allowNegative: Boolean = false
     ): RentOutcome {
         val game = gameDao.get(gameId) ?: return RentOutcome.Failed("Game not found")
         val board = boards.loadOrNull(game.boardId) ?: return RentOutcome.Failed("Board not found")
@@ -347,7 +367,7 @@ class GameRepository(
         if (owner == null) return RentOutcome.Blocked(RentBlockReason.UNOWNED)
         if (payerId == owner.id) return RentOutcome.Failed("The owner cannot pay rent to themself")
         val payer = playerDao.get(payerId) ?: return RentOutcome.Failed("Player not found")
-        if (payer.cash < calculation.amount) {
+        if (payer.cash < calculation.amount && !allowNegative) {
             return RentOutcome.InsufficientCash(calculation.amount, payer.cash)
         }
 
@@ -364,15 +384,19 @@ class GameRepository(
         }
     }
 
-    suspend fun quickBuy(gameId: Long, spaceId: String, buyerId: Long): Result<Unit> = runCatching {
+    suspend fun quickBuy(
+        gameId: Long,
+        spaceId: String,
+        buyerId: Long,
+        allowNegative: Boolean = false
+    ): Result<Unit> = runCatching {
         val board = boards.load(gameDao.get(gameId)?.boardId ?: error("Game not found"))
         val space = board.space(spaceId) ?: error("Space not found")
         if (!space.type.isPurchasable) error("This space cannot be owned")
-        val price = space.property?.price ?: error("This space has no price")
+        if (space.property == null) error("This space has no price")
         val property = propertyDao.getForGame(gameId).firstOrNull { it.spaceId == spaceId }
         if (property?.ownerId != null) error("This property is already owned")
-        val buyer = playerDao.get(buyerId) ?: error("Player not found")
-        if (buyer.cash < price) error("Not enough cash")
+        playerDao.get(buyerId) ?: error("Player not found")
         applyPropertyChange(
             gameId,
             PropertyChange(
@@ -382,7 +406,8 @@ class GameRepository(
                 houses = 0,
                 hotel = false,
                 recordMoney = true,
-                allowOverride = false
+                allowOverride = false,
+                allowNegative = allowNegative
             )
         ).getOrThrow()
     }
@@ -391,13 +416,14 @@ class GameRepository(
         gameId: Long,
         lenderId: Long,
         borrowerId: Long,
-        amount: Long
+        amount: Long,
+        allowNegative: Boolean = false
     ): Result<Unit> = runCatching {
         require(amount > 0) { "Amount must be greater than zero" }
         require(lenderId != borrowerId) { "Lender and borrower are the same" }
         database.withTransaction {
-            val lender = playerDao.get(lenderId) ?: error("Player not found")
-            if (lender.cash < amount) error("Not enough cash")
+            playerDao.get(lenderId) ?: error("Player not found")
+            requireCash(lenderId, amount, allowNegative)
             val groupId = captureUndo(gameId, "loan")
             moveCash(gameId, groupId, TransactionType.LOAN, lenderId, borrowerId, amount, null, "")
             debtDao.insert(
@@ -458,7 +484,11 @@ class GameRepository(
         }
     }
 
-    suspend fun trade(gameId: Long, offer: TradeOffer): Result<Unit> = runCatching {
+    suspend fun trade(
+        gameId: Long,
+        offer: TradeOffer,
+        allowNegative: Boolean = false
+    ): Result<Unit> = runCatching {
         require(offer.fromPlayerId != offer.toPlayerId) { "Choose two different players" }
         require(offer.fromCash >= 0 && offer.toCash >= 0) { "Cash cannot be negative" }
         require(
@@ -486,8 +516,8 @@ class GameRepository(
             }
             checkOwned(offer.fromProperties, from.id)
             checkOwned(offer.toProperties, to.id)
-            require(from.cash >= offer.fromCash) { "Not enough cash" }
-            require(to.cash >= offer.toCash) { "Not enough cash" }
+            requireCash(from.id, offer.fromCash, allowNegative)
+            requireCash(to.id, offer.toCash, allowNegative)
 
             val groupId = captureUndo(gameId, "trade")
             if (offer.fromCash > 0) {
@@ -516,7 +546,8 @@ class GameRepository(
         gameId: Long,
         spaceId: String,
         winnerId: Long?,
-        amount: Long
+        amount: Long,
+        allowNegative: Boolean = false
     ): Result<Unit> = runCatching {
         database.withTransaction {
             val game = gameDao.get(gameId) ?: error("Game not found")
@@ -530,8 +561,8 @@ class GameRepository(
                 addEvent(gameId, groupId, GameEventType.PROPERTY_CHANGED, null, spaceId, "auction-passed")
             } else {
                 require(amount > 0) { "The bid must be more than zero" }
-                val winner = playerDao.get(winnerId) ?: error("Player not found")
-                require(winner.cash >= amount) { "Not enough cash for this bid" }
+                playerDao.get(winnerId) ?: error("Player not found")
+                requireCash(winnerId, amount, allowNegative)
                 moveCash(gameId, groupId, TransactionType.PURCHASE, winnerId, null, amount, spaceId, "auction")
                 if (existing == null) {
                     propertyDao.insert(
@@ -683,6 +714,25 @@ class GameRepository(
                 error("Invalid property state: ${errors.first().code.name}")
             }
 
+            val moves = if (change.recordMoney) {
+                propertyMoneyMoves(board, space, before, updated, game.houseSaleFullPrice)
+            } else emptyList()
+            if (change.recordMoney && !change.allowNegative) {
+                val net = mutableMapOf<Long, Long>()
+                moves.forEach { move ->
+                    move.fromPlayerId?.let { net[it] = (net[it] ?: 0L) - move.amount }
+                    move.toPlayerId?.let { net[it] = (net[it] ?: 0L) + move.amount }
+                }
+                net.forEach { (playerId, delta) ->
+                    if (delta < 0) {
+                        val player = playerDao.get(playerId) ?: return@forEach
+                        if (player.cash + delta < 0) {
+                            throw NegativeCashError(player.id, player.name, player.cash, -delta)
+                        }
+                    }
+                }
+            }
+
             val groupId = captureUndo(gameId, "property")
             if (existing == null) {
                 propertyDao.insert(
@@ -706,7 +756,7 @@ class GameRepository(
                 )
             }
             if (change.recordMoney) {
-                propertyMoneyMoves(board, space, before, updated, game.houseSaleFullPrice).forEach { move ->
+                moves.forEach { move ->
                     moveCash(
                         gameId, groupId, move.type, move.fromPlayerId, move.toPlayerId,
                         move.amount, space.id, move.note
@@ -715,6 +765,86 @@ class GameRepository(
             }
             addEvent(gameId, groupId, GameEventType.PROPERTY_CHANGED, updated.ownerId, space.id, space.type.name)
             touch(gameId)
+        }
+    }
+
+    /**
+     * Buys or sells houses for a whole colour group, one building at a time, always on the
+     * location with the fewest or most houses. A fifth house on a location becomes a hotel.
+     */
+    suspend fun buildGroup(
+        gameId: Long,
+        groupId: String,
+        direction: BuildDirection,
+        count: Int,
+        recordMoney: Boolean = true,
+        allowNegative: Boolean = false
+    ): Result<GroupBuildPlan> = runCatching {
+        database.withTransaction {
+            val game = gameDao.get(gameId) ?: error("Game not found")
+            val board = boards.load(game.boardId)
+            val properties = propertyDao.getForGame(gameId).map { it.toDomain() }
+            val plan = GroupBuildCalculator.plan(
+                board = board,
+                groupId = groupId,
+                properties = properties,
+                direction = direction,
+                count = count,
+                houseSaleFullPrice = game.houseSaleFullPrice,
+                gameId = gameId
+            )
+            plan.blockedReason?.let { error("Cannot change the group: ${it.name}") }
+            if (plan.steps <= 0) error("Nothing to change")
+            val owner = plan.ownerId?.let { playerDao.get(it) } ?: error("Player not found")
+            if (recordMoney && direction == BuildDirection.BUY) {
+                if (owner.cash < plan.totalMoney && !allowNegative) {
+                    throw NegativeCashError(owner.id, owner.name, owner.cash, plan.totalMoney)
+                }
+            }
+            val undoGroup = captureUndo(gameId, if (direction == BuildDirection.BUY) "group-build" else "group-sale")
+            plan.changes.values.forEach { state ->
+                val existing = properties.firstOrNull { it.spaceId == state.spaceId }
+                if (existing == null) {
+                    propertyDao.insert(
+                        PropertyStateEntity(
+                            gameId = gameId,
+                            spaceId = state.spaceId,
+                            ownerId = state.ownerId,
+                            mortgaged = state.mortgaged,
+                            houses = state.houses,
+                            hotel = state.hotel
+                        )
+                    )
+                } else {
+                    propertyDao.updateState(
+                        gameId = gameId,
+                        spaceId = state.spaceId,
+                        ownerId = state.ownerId,
+                        mortgaged = state.mortgaged,
+                        houses = state.houses,
+                        hotel = state.hotel
+                    )
+                }
+            }
+            if (recordMoney && plan.totalMoney > 0) {
+                if (direction == BuildDirection.BUY) {
+                    moveCash(
+                        gameId, undoGroup, TransactionType.BUILDING, owner.id, null,
+                        plan.totalMoney, null, "group:$groupId"
+                    )
+                } else {
+                    moveCash(
+                        gameId, undoGroup, TransactionType.BUILDING_SALE, null, owner.id,
+                        plan.totalMoney, null, "group:$groupId"
+                    )
+                }
+            }
+            addEvent(
+                gameId, undoGroup, GameEventType.PROPERTY_CHANGED, owner.id, null,
+                "group:$groupId:${direction.name}:${plan.steps}"
+            )
+            touch(gameId)
+            plan
         }
     }
 
@@ -739,12 +869,16 @@ class GameRepository(
     suspend fun releaseFromJail(
         gameId: Long,
         playerId: Long,
-        method: JailReleaseMethod
+        method: JailReleaseMethod,
+        allowNegative: Boolean = false
     ): Result<Unit> = runCatching {
         database.withTransaction {
             val game = gameDao.get(gameId) ?: error("Game not found")
             val board = boards.load(game.boardId)
             val player = playerDao.get(playerId) ?: error("Player not found")
+            if (method == JailReleaseMethod.PAID_FINE) {
+                requireCash(playerId, board.rules.jailFine, allowNegative)
+            }
             val groupId = captureUndo(gameId, "jail-release")
             when (method) {
                 JailReleaseMethod.PAID_FINE -> moveCash(
@@ -852,12 +986,14 @@ class GameRepository(
         gameId: Long,
         playerId: Long,
         amount: Long,
-        note: String = ""
+        note: String = "",
+        allowNegative: Boolean = false
     ): Result<Unit> = runCatching {
         require(amount > 0) { "Amount must be greater than zero" }
         database.withTransaction {
             val game = gameDao.get(gameId) ?: error("Game not found")
             if (!game.freeParkingEnabled) error("Free Parking pot is disabled")
+            requireCash(playerId, amount, allowNegative)
             val player = playerDao.get(playerId) ?: error("Player not found")
             val groupId = captureUndo(gameId, "pot")
             playerDao.setCash(playerId, player.cash - amount)
@@ -997,18 +1133,25 @@ class GameRepository(
             players = playerDao.getForGame(gameId),
             properties = propertyDao.getForGame(gameId),
             debts = debtDao.getForGame(gameId),
-            transactions = transactionDao.getForGame(gameId, limit = 5000),
-            events = eventDao.getForGame(gameId)
+            transactions = transactionDao.getForGame(gameId, limit = Int.MAX_VALUE),
+            events = eventDao.getForGame(gameId, limit = Int.MAX_VALUE)
         )
     }
 
     /**
      * Adds the game from [json] as a new game. Player ids from the file become
      * seat numbers, so the import works beside the games already in the database.
+     *
+     * Valid entries are kept. Bad entries are repaired or dropped and listed in
+     * [ImportReport.issues]. A wrong format, a newer file version, a missing board or
+     * a file without players fails the whole import.
      */
-    suspend fun importGame(json: String): Result<Long> = runCatching {
-        val archive = GameArchiveCodec.decode(json)
-        val board = boards.load(archive.boardId)
+    suspend fun importGame(json: String): Result<ImportReport> = runCatching {
+        val issues = mutableListOf<ImportIssue>()
+        val decoded = GameArchiveCodec.decode(json, issues)
+        val board = boards.loadOrNull(decoded.boardId)
+            ?: error("This board edition is not in the app")
+        val archive = GameImportValidator.validate(decoded, board, issues)
         require(archive.players.isNotEmpty()) { "The file has no players" }
         database.withTransaction {
             val now = System.currentTimeMillis()
@@ -1069,8 +1212,8 @@ class GameRepository(
                 }
             )
             archive.debts.forEach { saved ->
-                val creditorId = seatToId[saved.creditorSeat] ?: return@forEach
-                val debtorId = seatToId[saved.debtorSeat] ?: return@forEach
+                val creditorId = saved.creditorSeat?.let { seatToId[it] } ?: return@forEach
+                val debtorId = saved.debtorSeat?.let { seatToId[it] } ?: return@forEach
                 debtDao.insert(
                     DebtEntity(
                         gameId = gameId,
@@ -1110,7 +1253,7 @@ class GameRepository(
                 )
             }
             addEvent(gameId, newGroupId(), GameEventType.GAME_CREATED, null, null, "imported")
-            gameId
+            ImportReport(gameId, issues)
         }
     }
 
@@ -1142,33 +1285,26 @@ class GameRepository(
         }
         val beforeHouses = if (before.hotel) 0 else before.houses
         val afterHouses = if (after.hotel) 0 else after.houses
-        val houseDelta = afterHouses - beforeHouses
-        if (houseDelta > 0 && after.ownerId != null) {
+        val beforeHotel = before.hotel
+        val afterHotel = after.hotel
+        val levelDelta = buildingLevel(afterHotel, afterHouses) - buildingLevel(beforeHotel, beforeHouses)
+        if (levelDelta > 0 && after.ownerId != null) {
             moves += MoneyMove(
-                after.ownerId, null, data.buildingCost * houseDelta,
-                TransactionType.BUILDING, "build"
+                after.ownerId, null, data.buildingCost * levelDelta,
+                TransactionType.BUILDING, if (afterHotel) "build hotel" else "build"
             )
         }
-        if (houseDelta < 0 && after.ownerId != null) {
+        if (levelDelta < 0 && after.ownerId != null) {
             moves += MoneyMove(
-                null, after.ownerId, data.buildingCost * -houseDelta / saleFactor,
-                TransactionType.BUILDING_SALE, "sell building"
-            )
-        }
-        if (!before.hotel && after.hotel && after.ownerId != null) {
-            moves += MoneyMove(
-                after.ownerId, null, data.buildingCost,
-                TransactionType.BUILDING, "build hotel"
-            )
-        }
-        if (before.hotel && !after.hotel && after.ownerId != null) {
-            moves += MoneyMove(
-                null, after.ownerId, data.buildingCost / saleFactor,
-                TransactionType.BUILDING_SALE, "sell hotel"
+                null, after.ownerId, data.buildingCost * -levelDelta / saleFactor,
+                TransactionType.BUILDING_SALE, if (beforeHotel) "sell hotel" else "sell building"
             )
         }
         return moves.filter { it.amount > 0 }
     }
+
+    private fun buildingLevel(hotel: Boolean, houses: Int): Int =
+        if (hotel) 5 else houses.coerceIn(0, 4)
 
     private suspend fun captureUndo(gameId: Long, label: String): String {
         val groupId = newGroupId()
@@ -1190,6 +1326,12 @@ class GameRepository(
         )
         undoDao.prune(gameId, MAX_UNDO_ENTRIES)
         return groupId
+    }
+
+    private suspend fun requireCash(playerId: Long?, amount: Long, allowNegative: Boolean = false) {
+        if (allowNegative || playerId == null || amount <= 0) return
+        val player = playerDao.get(playerId) ?: error("Player not found")
+        if (player.cash < amount) throw NegativeCashError(player.id, player.name, player.cash, amount)
     }
 
     private suspend fun moveCash(

@@ -1,8 +1,10 @@
 package com.monopolytracker.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,12 +37,14 @@ import com.monopolytracker.domain.model.GameState
 import com.monopolytracker.domain.model.Player
 import com.monopolytracker.domain.model.PropertyState
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BoardOverview(
     board: BoardConfig,
     state: GameState,
     onSpaceClick: (BoardSpace) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSpaceLongClick: (BoardSpace) -> Unit = {}
 ) {
     val spacesByCell = remember(board) { board.spaces.associateBy { it.row to it.column } }
     val playersBySpace = remember(state.players) {
@@ -68,7 +72,8 @@ fun BoardOverview(
                                 propertyState = state.property(space.id),
                                 owner = state.ownerOf(space.id),
                                 players = playersBySpace[space.index].orEmpty(),
-                                onClick = { onSpaceClick(space) }
+                                onClick = { onSpaceClick(space) },
+                                onLongClick = { onSpaceLongClick(space) }
                             )
                         } else if (row in 1..9 && column in 1..9) {
                             Box(
@@ -84,6 +89,7 @@ fun BoardOverview(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardCell(
     space: BoardSpace,
@@ -91,7 +97,8 @@ private fun BoardCell(
     propertyState: PropertyState,
     owner: Player?,
     players: List<Player>,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val groupColor = board.group(space.groupId)?.colorHex?.let { Color(android.graphics.Color.parseColor(it)) }
     val isCorner = space.row == 0 || space.row == 10 || space.column == 0 || space.column == 10
@@ -101,7 +108,7 @@ private fun BoardCell(
             .clip(RoundedCornerShape(CellCornerRadius))
             .background(if (isCorner) Color(0xFFF6EEDD) else Color.White)
             .border(0.5.dp, Color(0xFF9A9488), RoundedCornerShape(CellCornerRadius))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Column(Modifier.fillMaxSize()) {
             // The bar height is reserved in every cell, so all labels start at the same level.
