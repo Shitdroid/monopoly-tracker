@@ -4,7 +4,7 @@ An offline Android tracker for real-life Monopoly games. It keeps every player's
 
 The app speaks **English and Bengali**, plays both an **English classic board** and a **Bangla board**, and works with the physical game you already own.
 
-> Status: the features below are in the app and the debug APK builds. The builds are not run on a device or emulator in the build machine, so please test a new APK before you rely on it for a full game. The board data is marked `"verified": true` and uses the classic rents; check it against your own board before you trust the rent numbers.
+> Status: the features below are in the app, and the debug APK builds from the `main` branch. The board data is marked `"verified": true` and uses the classic rents; check it against your own board before you trust the rent numbers.
 
 ## What it does
 
@@ -54,7 +54,7 @@ The app speaks **English and Bengali**, plays both an **English classic board** 
 
 Versions are pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml): AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Room 2.8.5, minSdk 26, targetSdk 37.
 
-Unit tests use **JUnit 4** and **Robolectric** and run on a normal JVM with no emulator. They cover the rent, asset and validation rules, the group house rule, import repair, repository operations on an in-memory Room database, and the Room migrations from version 1 to 3. GitHub Actions runs these tests before it builds the debug APK.
+Unit tests use **JUnit 4** and **Robolectric** and run on a normal JVM. They cover the rent, asset and validation rules, the group house rule, import repair, repository operations on an in-memory Room database, and the Room migrations from version 1 to 3. GitHub Actions runs these tests before it builds the debug APK.
 
 ## Project layout
 
